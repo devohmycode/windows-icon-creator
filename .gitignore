@@ -1,0 +1,12 @@
+__pycache__/
+*.py[cod]
+.venv/
+*.7z
+*.zip
+# Icons built while testing the skills from a clone
+Icons/
+_source/
+.agents/
+.DS_Store
+Thumbs.db
+desktop.ini

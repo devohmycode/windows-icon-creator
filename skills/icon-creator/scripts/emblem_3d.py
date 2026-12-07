@@ -1,0 +1,154 @@
+"""3D emblems rendered by Blender for a style that sets them on its tile (captiva3d).
+
+For every drawn icon of the style (not one of its imported originals), the emblem's master is split
+into its silhouette and its details, and Blender renders it once per color: the silhouette in white
+plastic, the details as raised inlays of glossy plastic in a deep tone of the icon's color, unless
+the emblem's emblem.json says otherwise:
+    "materials": {"shape": "plastic" | "accent" | "metal" | "glass" | "#RRGGBB", "details": ...}
+Renders go to _source/blender/<emblem>-<RRGGBB>.png (512 px, the emblem filling 2/2.3 of it).
+Emblems drawn with strokes are skipped (Blender's SVG import gives a stroke no thickness): the
+style keeps their flat emblem.
+
+Usage:
+    python emblem_3d.py render captiva3d [--force] [--root <icons folder>]
+                                                        only missing renders unless --force
+Blender: the BLENDER environment variable, else the newest C:/Program Files/Blender Foundation/*.
+"""
+import json
+import os
+import re
+import subprocess
+import sys
+import xml.etree.ElementTree as ET
+from pathlib import Path
+
+HERE = Path(__file__).resolve().parent
+sys.path.insert(0, str(HERE))
+import paths  # noqa: E402
+from engine import tone  # noqa: E402
+
+NS = "http://www.w3.org/2000/svg"
+ET.register_namespace("", NS)
+ROOT = paths.root()
+OUT = ROOT / "_source" / "blender"
+
+
+def accent_of(color: str) -> str:
+    return tone(color, L=0.50, chroma=1.2)
+
+
+def render_path(emblem: str, color: str) -> Path:
+    return OUT / f"{emblem}-{color.lstrip('#').upper()}.png"
+
+
+def emblem_dir(name: str) -> Path:
+    for base in (ROOT / "_source" / "emblems", HERE.parent / "assets" / "emblems"):
+        if (base / name / "master.svg").exists():
+            return base / name
+    raise FileNotFoundError(name)
+
+
+def uses_stroke(svg_text: str) -> bool:
+    return bool(re.search(r'stroke(-width)?\s*[=:]\s*"?(?!none)', svg_text.replace("stroke-linejoin", "").replace("stroke-linecap", "")))
+
+
+def split(name: str) -> tuple:
+    """(shape.svg, details.svg or None) for Blender, from the emblem's master."""
+    root = ET.parse(emblem_dir(name) / "master.svg").getroot()
+    out = []
+    for part in ("shape", "details"):
+        svg = ET.Element(f"{{{NS}}}svg", {"viewBox": root.get("viewBox")})
+        count = 0
+        for g in root.iter(f"{{{NS}}}g"):
+            if g.get("id") == part:
+                g.set("fill", "#000000")
+                svg.append(g)
+                count += len(list(g))
+        path = OUT / "svg" / name / f"{part}.svg"
+        path.parent.mkdir(parents=True, exist_ok=True)
+        ET.ElementTree(svg).write(path, xml_declaration=True, encoding="utf-8")
+        out.append(path if count else None)
+    return out[0], out[1]
+
+
+def blender_exe() -> str:
+    if os.environ.get("BLENDER"):
+        return os.environ["BLENDER"]
+    found = sorted(Path("C:/Program Files/Blender Foundation").glob("Blender*/blender.exe"),
+                   key=lambda p: [int(x) for x in re.findall(r"\d+", p.parent.name)] or [0])
+    if not found:
+        sys.exit("Blender not found: install it (doctor.ps1 -Feature 3d) or set BLENDER to blender.exe")
+    return str(found[-1])
+
+
+def main() -> None:
+    global ROOT, OUT
+    if len(sys.argv) < 3 or sys.argv[1] != "render":
+        sys.exit(__doc__)
+    style, force = sys.argv[2], "--force" in sys.argv
+    if "--root" in sys.argv[:-1]:
+        ROOT = paths.set_root(paths.resolve_root(sys.argv[sys.argv.index("--root") + 1]))
+        OUT = ROOT / "_source" / "blender"
+    series = json.loads((ROOT / "_source" / "series.json").read_text(encoding="utf-8"))
+    originals = series.get("imports", {}).get(style, {}).get("icons", {})
+    jobs, skipped, have = [], [], 0
+    seen = set()
+    for name, entry in series["icons"].items():
+        if name in originals:
+            continue
+        emblem, color = entry["emblem"], entry["color"]
+        out = render_path(emblem, color)
+        if (emblem, color) in seen:
+            continue
+        seen.add((emblem, color))
+        master = (emblem_dir(emblem) / "master.svg").read_text(encoding="utf-8")
+        if uses_stroke(master):
+            skipped.append(emblem)
+            continue
+        if out.exists() and not force:
+            have += 1
+            continue
+        meta_file = emblem_dir(emblem) / "emblem.json"
+        mats = json.loads(meta_file.read_text(encoding="utf-8")).get("materials", {}) if meta_file.exists() else {}
+        shape, details = split(emblem)
+        jobs.append({"shape": str(shape), "details": str(details) if details else None, "out": str(out),
+                     "size": 512, "accent": accent_of(color),
+                     "shape_mat": mats.get("shape", "plastic"), "details_mat": mats.get("details", "accent")})
+    print(f"{len(jobs)} to render, {have} already rendered, {len(set(skipped))} emblems drawn with strokes "
+          f"kept flat: {', '.join(sorted(set(skipped)))}")
+    if not jobs:
+        return
+    OUT.mkdir(parents=True, exist_ok=True)
+    if not run_jobs(jobs, OUT / "jobs.json"):
+        sys.exit(1)
+
+
+def run_jobs(jobs: list, job_file: Path) -> bool:
+    """Renders the jobs in one Blender run and reports each one; False if any failed or went
+    unreported. Blender prints an operator's error without ending its line (an SVG it cannot
+    read), so a job's DONE or FAILED marker is looked for anywhere in the output, not only at the
+    start of a line, and a job with no marker at all counts as failed."""
+    job_file.write_text(json.dumps(jobs, indent=1), encoding="utf-8")
+    proc = subprocess.run([blender_exe(), "-b", "--factory-startup", "--python", str(HERE / "blender_emblems.py"),
+                           "--", str(job_file)], capture_output=True, text=True, encoding="utf-8", errors="replace")
+    text = proc.stdout.replace("DONE ", "\nDONE ").replace("FAILED ", "\nFAILED ")
+    lines = text.splitlines()
+    done, failed = [], {}
+    for job in jobs:
+        out = job["out"]
+        if any(l.startswith(f"DONE {out}") for l in lines):
+            done.append(out)
+            continue
+        why = next((l[len(f"FAILED {out}"):].strip() for l in lines if l.startswith(f"FAILED {out}")),
+                   "no report from Blender")
+        failed[out] = why
+    print(f"rendered {len(done)}, failed {len(failed)}")
+    for out, why in failed.items():
+        print(f"  {Path(out).name}: {why[-400:]}")
+    if failed and (proc.returncode or not done):
+        print(proc.stderr[-2000:])
+    return not failed
+
+
+if __name__ == "__main__":
+    main()
