@@ -1388,6 +1388,8 @@ def main() -> None:
                     help="write the override of one size, or of every size from 32 to 256 with SIZE = all")
     ap.add_argument("--templates", metavar="DIR", help="write the design templates")
     ap.add_argument("--styles", action="store_true", help="list the styles")
+    ap.add_argument("--list", action="store_true", help="list the icons in series.json and their build status")
+    ap.add_argument("--json", action="store_true", help="with --styles or --list: machine-readable JSON output")
     a = ap.parse_args()
     root = paths.set_root(paths.resolve_root(a.root, a.scope))
     import themes
@@ -1396,8 +1398,39 @@ def main() -> None:
         sys.exit(f"Unknown style or theme: {a.style} (list them with --styles)")
 
     if a.styles:
-        for name, (desc, _) in STYLES.items():
-            print(f"{name:9} {desc}")
+        if a.json:
+            print(json.dumps([{"name": name, "description": desc} for name, (desc, _) in STYLES.items()], indent=2))
+        else:
+            for name, (desc, _) in STYLES.items():
+                print(f"{name:9} {desc}")
+        return
+    if a.list:
+        series = load_series(root)
+        folders = series.get("styles")
+        main_style = series.get("style", "tinted")
+        active_styles = folders or [main_style]
+        items = []
+        for name, entry in series.get("icons", {}).items():
+            shape = entry.get("shape", "folder")
+            built = [s for s in active_styles if ((root / s / f"{name}.ico") if folders else (root / f"{name}.ico")).is_file()]
+            items.append({
+                "name": name,
+                "emblem": entry.get("emblem"),
+                "color": entry.get("color"),
+                "shape": shape,
+                "built": built,
+                "missing": [s for s in active_styles if s not in built],
+            })
+        if a.json:
+            print(json.dumps({"root": str(root), "style": main_style, "styles": active_styles, "icons": items}, indent=2))
+        else:
+            print(f"Icons folder: {paths.describe_root(root)}  (style: {main_style}"
+                  + (f", folders: {', '.join(folders)}" if folders else "") + ")")
+            if not items:
+                print("No icons in series.json.")
+            for it in items:
+                status = f"{len(it['built'])}/{len(active_styles)} built"
+                print(f"  {it['name']:20} {it['shape']:6} {it['emblem'] or '?':14} {it['color'] or '?':9} {status}")
         return
     if a.templates:
         templates(Path(a.templates))

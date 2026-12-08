@@ -95,7 +95,9 @@ User data survives skill updates in `%APPDATA%/icon-creator/` (settings, added l
 
 ## The example: a text file
 
-The skill ships one finished emblem, `assets/emblems/text` (lines of text), for a file icon:
+The skill ships a starter pack of finished grid emblems in `assets/emblems/` (`text`, `code`,
+`music`, `video`, `image`, `archive`, `gear`, `game`, `cloud`, `lock`, `book`), with `text` as the
+documented example for a file icon:
 
 ```
 python $S/folder_icons.py Text --emblem text --color "#3E63DD" --shape file
@@ -144,7 +146,7 @@ From the icons folder (or with `--root`; see Roots and scopes):
 | Render emblems in 3D with Blender | `python $S/emblem_3d.py render captiva3d` (only missing renders; `--force` redoes them): `_source/blender/<emblem>-<RRGGBB>.png`, then build the style. Blender: `BLENDER` or the newest install. `emblem.json` `materials`: `{"shape": "metal", "details": "accent"}` |
 | Turn colored SVG logos into one-color pictograms (see "Monochrome pictograms from colored logos") | `python $S/mono_logo.py --batch <folder> _source/logos-mono --check` |
 | Draw folders (or files, drives) of a style as the emblem alone, without the shape behind it | `imports.<style>.bare` in series.json: the shapes drawn alone; then rebuild only those icons: `folder_icons.py Games Music … --style <style>` |
-| List the styles | `python $S/folder_icons.py --styles` |
+| List the styles (or icons in `series.json`) | `python $S/folder_icons.py --styles [--json]` · `python $S/folder_icons.py --list [--json]` |
 | Start a new emblem from the template | `python $S/folder_icons.py --new-emblem note` → `_source/emblems/note/` |
 | Import a pictogram as an emblem | `python $S/import_glyph.py fluent "Music Note 2" --emblem note` (user's consent: it downloads; for brand logos prefer `logo_fetch.py`) |
 | Shrink `master.svg`'s viewBox to its drawing | `python $S/folder_icons.py --fit note` |
@@ -152,7 +154,7 @@ From the icons folder (or with `--root`; see Roots and scopes):
 | Write the overrides from 32 to 256 px (or one size) | `python $S/folder_icons.py --override note all --shape file` (`32` for one size; `--force` replaces) |
 | Compare candidate patterns (nothing overwritten) | `python $S/folder_icons.py Text --try tries.json` → `_source/Text/tries.png` |
 | Hand-drawn icon (one SVG per size) | `python $S/ico_tool.py build <svg_dir> --name App --sizes app` |
-| Verify in Windows + contrast | `python $S/ico_tool.py verify Text.ico` (several files: one line each) |
+| Verify in Windows + contrast | `python $S/ico_tool.py verify Text.ico [--json]` (several files: one line each; exit code 1 on failure) |
 | Judge a pictogram or an icon | `python $S/ico_tool.py lint Logo.svg App.ico …` (exit code 1 when a file fails) |
 | Compare a redrawn logo with its original | `python $S/ico_tool.py overlay original.svg drawn.svg --out overlay.png` |
 | Look at a batch, small sizes zoomed | `python $S/ico_tool.py review A.ico B.ico … --out review.png` |

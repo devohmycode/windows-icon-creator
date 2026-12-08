@@ -33,7 +33,7 @@ from pathlib import Path
 
 sys.dont_write_bytecode = True
 sys.path.insert(0, str(Path(__file__).resolve().parent))
-from engine import _luminance, contrast_share, read_ico, render  # noqa: E402
+from engine import _luminance, contrast_share, pixels as _pixels, read_ico, render  # noqa: E402
 
 from PIL import Image, ImageChops, ImageFilter  # noqa: E402
 
@@ -103,10 +103,6 @@ def tile_color(im: Image.Image):
     if sum(1 for v in inner if abs(v - base) > tol + 40) < 0.02 * max(1, len(inner)):
         return None
     return base, tol
-
-
-def _pixels(im: Image.Image) -> list:
-    return list(im.get_flattened_data() if hasattr(im, "get_flattened_data") else im.getdata())
 
 
 def ink_strength(im: Image.Image, tile=None) -> Image.Image:

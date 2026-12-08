@@ -46,7 +46,7 @@ ICON_CELL_PADDING = 28   # desktop grid cell = icon + label margin (75 px for 48
 
 # ── colors ─────────────────────────────────────────────────────────────────
 
-_LIN = [(c / 255) / 12.92 if c <= 10 else (((c / 255) + 0.055) / 1.055) ** 2.4 for c in range(256)]
+from engine import luminance, oklab_rgb as oklab, pixels as _pixels  # noqa: E402
 
 
 def hex_rgb(h: str) -> tuple:
@@ -58,29 +58,8 @@ def rgb_hex(rgb) -> str:
     return "#" + "".join(f"{max(0, min(255, round(c))):02X}" for c in rgb)
 
 
-def oklab(rgb) -> tuple:
-    r, g, b = (_LIN[int(c)] for c in rgb)
-    l = (0.4122214708 * r + 0.5363325363 * g + 0.0514459929 * b) ** (1 / 3)
-    m = (0.2119034982 * r + 0.6806995451 * g + 0.1073969566 * b) ** (1 / 3)
-    s = (0.0883024619 * r + 0.2817188376 * g + 0.6299787005 * b) ** (1 / 3)
-    return (0.2104542553 * l + 0.7936177850 * m - 0.0040720468 * s,
-            1.9779984951 * l - 2.4285922050 * m + 0.4505937099 * s,
-            0.0259040371 * l + 0.7827717662 * m - 0.8086757660 * s)
-
-
-def luminance(rgb) -> float:
-    """WCAG relative luminance, 0 (black) to 1 (white)."""
-    r, g, b = (_LIN[int(round(c))] for c in rgb)
-    return 0.2126 * r + 0.7152 * g + 0.0722 * b
-
-
 def _dist(a, b) -> float:
     return sum((x - y) ** 2 for x, y in zip(a, b)) ** 0.5
-
-
-def _pixels(im) -> list:
-    flat = getattr(im, "get_flattened_data", None)  # Pillow 12.1+; getdata goes away in 14
-    return list(flat() if flat else im.getdata())
 
 
 def dominant_colors(im, k: int = CLUSTERS) -> list:

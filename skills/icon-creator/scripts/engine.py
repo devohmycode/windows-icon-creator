@@ -381,6 +381,9 @@ def board_sheet(icons: dict, path: Path, backgrounds=("#FFFFFF", "#191919")) -> 
 
 # ── Colors (OKLCH) ─────────────────────────────────────────────────────────
 
+_LIN_TABLE = [(c / 255) / 12.92 if c <= 10 else (((c / 255) + 0.055) / 1.055) ** 2.4 for c in range(256)]
+
+
 def _lin(c: float) -> float:
     return c / 12.92 if c <= 0.04045 else ((c + 0.055) / 1.055) ** 2.4
 
@@ -396,6 +399,23 @@ def hex_rgb(h: str) -> tuple:
 
 def rgb_hex(rgb) -> str:
     return "#" + "".join(f"{round(min(1, max(0, c)) * 255):02X}" for c in rgb)
+
+
+def oklab_rgb(rgb255) -> tuple:
+    """8-bit RGB (0..255) to OKLab (L, a, b)."""
+    r, g, b = (_LIN_TABLE[max(0, min(255, int(round(c))))] for c in rgb255[:3])
+    l = (0.4122214708 * r + 0.5363325363 * g + 0.0514459929 * b) ** (1 / 3)
+    m = (0.2119034982 * r + 0.6806995451 * g + 0.1073969566 * b) ** (1 / 3)
+    s = (0.0883024619 * r + 0.2817188376 * g + 0.6299787005 * b) ** (1 / 3)
+    return (0.2104542553 * l + 0.7936177850 * m - 0.0040720468 * s,
+            1.9779984951 * l - 2.4285922050 * m + 0.4505937099 * s,
+            0.0259040371 * l + 0.7827717662 * m - 0.8086757660 * s)
+
+
+def pixels(im: Image.Image) -> list:
+    """Flat pixel list compatible with Pillow 12.1+ (get_flattened_data) and older versions."""
+    flat = getattr(im, "get_flattened_data", None)
+    return list(flat() if flat else im.getdata())
 
 
 def oklab(h: str) -> tuple:
@@ -457,9 +477,13 @@ def mix(h1: str, h2: str, t: float) -> str:
 
 # ── Contrast ───────────────────────────────────────────────────────────────
 
-def _luminance(rgb255) -> float:
+def luminance(rgb255) -> float:
+    """WCAG relative luminance of an 8-bit RGB tuple (0..255), from 0 (black) to 1 (white)."""
     r, g, b = (_lin(c / 255) for c in rgb255[:3])
     return 0.2126 * r + 0.7152 * g + 0.0722 * b
+
+
+_luminance = luminance
 
 
 def contrast_share(im: Image.Image, bg: tuple, threshold: float = 3.0) -> float:

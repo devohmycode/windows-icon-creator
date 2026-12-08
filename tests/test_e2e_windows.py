@@ -42,13 +42,25 @@ class TestEndToEndWindows(unittest.TestCase):
             self.assertEqual(r2.returncode, 0, r2.stdout + r2.stderr)
             self.assertIn("up to date", r2.stdout)
 
-            # Windows native LoadImage verification.
+            # Windows native LoadImage verification (text and JSON).
             rv = subprocess.run(
-                [sys.executable, str(SCRIPTS / "ico_tool.py"), "verify", str(ico)],
+                [sys.executable, str(SCRIPTS / "ico_tool.py"), "verify", str(ico), "--json"],
                 capture_output=True, text=True, check=False, timeout=60,
             )
             self.assertEqual(rv.returncode, 0, rv.stdout + rv.stderr)
-            self.assertIn("Windows reads every size exactly", rv.stdout)
+            import json
+            verify_data = json.loads(rv.stdout)
+            self.assertTrue(verify_data[0]["ok"])
+
+            # List series as JSON.
+            rlist = subprocess.run(
+                [sys.executable, str(SCRIPTS / "folder_icons.py"), "--root", tmp, "--list", "--json"],
+                capture_output=True, text=True, check=False, timeout=60,
+            )
+            self.assertEqual(rlist.returncode, 0, rlist.stdout + rlist.stderr)
+            list_data = json.loads(rlist.stdout)
+            self.assertEqual(list_data["icons"][0]["name"], "Text")
+            self.assertEqual(list_data["icons"][0]["missing"], [])
 
             # Legibility lint.
             rl = subprocess.run(

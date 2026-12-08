@@ -30,8 +30,8 @@ from pathlib import Path
 
 sys.dont_write_bytecode = True  # no __pycache__ inside the skill folder
 sys.path.insert(0, str(Path(__file__).resolve().parent))
-from engine import (APP_SIZES, DARK_BG, FOLDER_SIZES, LIGHT_BG, _font, board_sheet, build,  # noqa: E402
-                    comparison_sheet, contrast_share, icon_sheet, inspect_ico, read_ico, render,
+from engine import (APP_SIZES, DARK_BG, FOLDER_SIZES, LIGHT_BG, _LIN_TABLE, _font, board_sheet, build,  # noqa: E402
+                    comparison_sheet, contrast_share, icon_sheet, inspect_ico, pixels, read_ico, render,
                     review_sheet, verify_with_windows)
 from PIL import Image, ImageDraw  # noqa: E402
 
@@ -84,30 +84,42 @@ def cmd_inspect(a) -> None:
 def cmd_verify(a) -> None:
     many = len(a.icos) > 1
     failed = []
+    results = []
     for path in a.icos:
         ico = Path(path)
         diffs = verify_with_windows(ico)
         ok = all(diff <= 2 for _, diff in diffs)
         images = read_ico(ico)
         shares = {t: (contrast_share(im, LIGHT_BG), contrast_share(im, DARK_BG)) for t, im in images.items()}
-        if many:   # one line per icon: decoding, then contrast at 48 px
-            light, dark = shares.get(48, next(iter(shares.values())))
-            print(f"{ico.stem:24} {'exact' if ok else 'DIFFERS'}   48 px: light {light:.0%}, dark {dark:.0%}")
-        else:
-            print("Decoding by Windows (LoadImage), maximum difference out of 255:")
-            for t, diff in diffs:
-                print(f"  {t:>3} px: {diff}" + ("" if diff <= 2 else "  <- differs"))
-            print("Contrast >= 3:1 (Microsoft rule: at least half of the icon, on light and dark backgrounds):")
-            for t, (light, dark) in shares.items():
-                warning = "" if min(light, dark) >= 0.5 else "  <- less than half"
-                print(f"  {t:>3} px: light {light:.1%}, dark {dark:.1%}{warning}")
+        results.append({
+            "file": str(ico),
+            "name": ico.stem,
+            "ok": ok,
+            "diffs": {str(t): diff for t, diff in diffs},
+            "contrast": {str(t): {"light": round(l, 4), "dark": round(d, 4)} for t, (l, d) in shares.items()},
+        })
+        if not a.json:
+            if many:   # one line per icon: decoding, then contrast at 48 px
+                light, dark = shares.get(48, next(iter(shares.values())))
+                print(f"{ico.stem:24} {'exact' if ok else 'DIFFERS'}   48 px: light {light:.0%}, dark {dark:.0%}")
+            else:
+                print("Decoding by Windows (LoadImage), maximum difference out of 255:")
+                for t, diff in diffs:
+                    print(f"  {t:>3} px: {diff}" + ("" if diff <= 2 else "  <- differs"))
+                print("Contrast >= 3:1 (Microsoft rule: at least half of the icon, on light and dark backgrounds):")
+                for t, (light, dark) in shares.items():
+                    warning = "" if min(light, dark) >= 0.5 else "  <- less than half"
+                    print(f"  {t:>3} px: light {light:.1%}, dark {dark:.1%}{warning}")
         if not ok:
             failed.append(ico.stem)
-    if failed:
+    if a.json:
+        print(json.dumps(results, indent=2))
+    elif failed:
         print(f"WARNING: Windows does not read every size exactly: {', '.join(failed)}")
-        sys.exit(1)
     else:
         print("Windows reads every size exactly" + (f" ({len(a.icos)} icons)." if many else "."))
+    if failed:
+        sys.exit(1)
 
 
 def env_backgrounds(fallback):
@@ -169,14 +181,9 @@ def _picture(path: Path) -> Image.Image:
 
 def _ink(im: Image.Image) -> Image.Image:
     """Ink of a colored logo as mono_logo.py reads it: opaque and not light (a white letter is a cut)."""
-    def lin(c):
-        c /= 255
-        return c / 12.92 if c <= 0.04045 else ((c + 0.055) / 1.055) ** 2.4
-    from legibility import _pixels
-    table = [lin(c) for c in range(256)]
     out = Image.new("L", im.size)
-    out.putdata([255 if a >= 128 and 0.2126 * table[r] + 0.7152 * table[g] + 0.0722 * table[b] < LIGHT_CUT
-                 else 0 for r, g, b, a in _pixels(im.convert("RGBA"))])
+    out.putdata([255 if a >= 128 and 0.2126 * _LIN_TABLE[r] + 0.7152 * _LIN_TABLE[g] + 0.0722 * _LIN_TABLE[b] < LIGHT_CUT
+                 else 0 for r, g, b, a in pixels(im.convert("RGBA"))])
     return out
 
 
@@ -286,6 +293,7 @@ def main() -> None:
     p.set_defaults(f=cmd_inspect)
     p = sp.add_parser("verify", help="decoding by Windows + contrast (one line per icon when several)")
     p.add_argument("icos", nargs="+")
+    p.add_argument("--json", action="store_true", help="machine-readable JSON output")
     p.set_defaults(f=cmd_verify)
     p = sp.add_parser("review", help="many icons, small sizes zoomed")
     p.add_argument("icos", nargs="+")

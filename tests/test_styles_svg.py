@@ -49,6 +49,19 @@ class TestStylesSvg(unittest.TestCase):
             self.assertIn(f'x="{l_file}"', svg)
             self.assertIn(f'width="{r_file - l_file}"', svg)
 
+    def test_all_builtin_emblems_load_and_render_valid_xml(self):
+        emblem_dir = Path(__file__).resolve().parents[1] / "skills" / "icon-creator" / "assets" / "emblems"
+        names = sorted(p.name for p in emblem_dir.iterdir() if p.is_dir() and not p.name.startswith("_"))
+        self.assertGreaterEqual(len(names), 11)
+        for name in names:
+            with self.subTest(emblem=name):
+                emb = folder_icons.find_emblem(self.root, name)
+                for px in (16, 20, 24):
+                    self.assertIn(px, emb.pixels, f"{name} missing {px} px pattern")
+                for size in (16, 48, 256):
+                    svg = folder_icons.icon_svg(size, "tinted", "#3E63DD", emb, "folder", name.title())
+                    ET.fromstring(svg)
+
 
 if __name__ == "__main__":
     unittest.main()

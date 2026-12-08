@@ -41,7 +41,7 @@ sys.dont_write_bytecode = True  # no __pycache__ inside the skill folder
 sys.path.insert(0, str(Path(__file__).resolve().parent))
 import paths  # noqa: E402
 import themes  # noqa: E402
-from engine import comparison_sheet, from_oklch, oklch, read_ico, render, tone  # noqa: E402
+from engine import comparison_sheet, from_oklch, oklab_rgb, oklch, read_ico, render, tone  # noqa: E402
 from PIL import Image, ImageDraw, ImageFilter  # noqa: E402
 
 if hasattr(sys.stdout, "reconfigure"):
@@ -65,23 +65,12 @@ EXIT_ASK = 3
 _lab = {}
 
 
-def _lin(c: float) -> float:
-    c /= 255
-    return c / 12.92 if c <= 0.04045 else ((c + 0.055) / 1.055) ** 2.4
-
-
 def lab_of(r: int, g: int, b: int) -> tuple:
     """OKLab of an 8-bit color (cached: pictures repeat their colors)."""
     key = (r << 16) | (g << 8) | b
     v = _lab.get(key)
     if v is None:
-        lr, lg, lb = _lin(r), _lin(g), _lin(b)
-        l = (0.4122214708 * lr + 0.5363325363 * lg + 0.0514459929 * lb) ** (1 / 3)
-        m = (0.2119034982 * lr + 0.6806995451 * lg + 0.1073969566 * lb) ** (1 / 3)
-        s = (0.0883024619 * lr + 0.2817188376 * lg + 0.6299787005 * lb) ** (1 / 3)
-        v = (0.2104542553 * l + 0.7936177850 * m - 0.0040720468 * s,
-             1.9779984951 * l - 2.4285922050 * m + 0.4505937099 * s,
-             0.0259040371 * l + 0.7827717662 * m - 0.8086757660 * s)
+        v = oklab_rgb((r, g, b))
         _lab[key] = v
     return v
 
