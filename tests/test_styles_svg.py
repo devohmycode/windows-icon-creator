@@ -1,0 +1,54 @@
+# -*- coding: utf-8 -*-
+"""Verifies that every built-in style generates valid SVG XML for all shapes and sizes."""
+from __future__ import annotations
+
+import sys
+import tempfile
+import unittest
+import xml.etree.ElementTree as ET
+from pathlib import Path
+
+SCRIPTS = Path(__file__).resolve().parents[1] / "skills" / "icon-creator" / "scripts"
+if str(SCRIPTS) not in sys.path:
+    sys.path.insert(0, str(SCRIPTS))
+
+import engine  # noqa: E402
+import folder_icons  # noqa: E402
+import paths  # noqa: E402
+
+
+class TestStylesSvg(unittest.TestCase):
+    @classmethod
+    def setUpClass(cls):
+        cls._tmp = tempfile.TemporaryDirectory()
+        cls.root = Path(cls._tmp.name)
+        (cls.root / "_source").mkdir(parents=True, exist_ok=True)
+        (cls.root / "_source" / "series.json").write_text('{"style": "tinted", "icons": {}}', encoding="utf-8")
+        paths.set_root(cls.root)
+        cls.emblem = folder_icons.find_emblem(cls.root, "text")
+
+    @classmethod
+    def tearDownClass(cls):
+        cls._tmp.cleanup()
+
+    def test_all_styles_shapes_sizes_valid_xml(self):
+        for style in folder_icons.STYLES:
+            for shape in folder_icons.SHAPES:
+                for size in engine.FOLDER_SIZES:
+                    with self.subTest(style=style, shape=shape, size=size):
+                        svg = folder_icons.icon_svg(size, style, "#3E63DD", self.emblem, shape, "Text")
+                        root = ET.fromstring(svg)
+                        self.assertEqual(root.get("width"), str(size))
+                        self.assertEqual(root.get("height"), str(size))
+                        self.assertEqual(root.get("viewBox"), f"0 0 {size} {size}")
+
+    def test_ink_and_ruled_band_respects_file_shape(self):
+        l_file, r_file, *_ = folder_icons.face_of("file", 48)
+        for style in ("ink", "ruled"):
+            svg = folder_icons.icon_svg(48, style, "#3E63DD", self.emblem, "file", "Text")
+            self.assertIn(f'x="{l_file}"', svg)
+            self.assertIn(f'width="{r_file - l_file}"', svg)
+
+
+if __name__ == "__main__":
+    unittest.main()
