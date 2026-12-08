@@ -480,10 +480,93 @@ def contrast_share(im: Image.Image, bg: tuple, threshold: float = 3.0) -> float:
 
 # ── Verification by Windows ────────────────────────────────────────────────
 
+def _decode_with_windows_ctypes(ico: Path, sizes: list[int]) -> dict[int, Image.Image]:
+    """Decodes each requested size using Windows' own LoadImageW + GetDIBits via ctypes."""
+    import ctypes
+    from ctypes import wintypes
+
+    class ICONINFO(ctypes.Structure):
+        _fields_ = [
+            ("fIcon", wintypes.BOOL),
+            ("xHotspot", wintypes.DWORD),
+            ("yHotspot", wintypes.DWORD),
+            ("hbmMask", wintypes.HBITMAP),
+            ("hbmColor", wintypes.HBITMAP),
+        ]
+
+    class BITMAPINFOHEADER(ctypes.Structure):
+        _fields_ = [
+            ("biSize", wintypes.DWORD),
+            ("biWidth", wintypes.LONG),
+            ("biHeight", wintypes.LONG),
+            ("biPlanes", wintypes.WORD),
+            ("biBitCount", wintypes.WORD),
+            ("biCompression", wintypes.DWORD),
+            ("biSizeImage", wintypes.DWORD),
+            ("biXPelsPerMeter", wintypes.LONG),
+            ("biYPelsPerMeter", wintypes.LONG),
+            ("biClrUsed", wintypes.DWORD),
+            ("biClrImportant", wintypes.DWORD),
+        ]
+
+    user32 = ctypes.WinDLL("user32", use_last_error=True)
+    gdi32 = ctypes.WinDLL("gdi32", use_last_error=True)
+
+    user32.LoadImageW.argtypes = [wintypes.HINSTANCE, wintypes.LPCWSTR, wintypes.UINT, ctypes.c_int, ctypes.c_int, wintypes.UINT]
+    user32.LoadImageW.restype = wintypes.HANDLE
+    user32.GetIconInfo.argtypes = [wintypes.HICON, ctypes.POINTER(ICONINFO)]
+    user32.GetIconInfo.restype = wintypes.BOOL
+    user32.DestroyIcon.argtypes = [wintypes.HICON]
+    user32.DestroyIcon.restype = wintypes.BOOL
+    user32.GetDC.argtypes = [wintypes.HWND]
+    user32.GetDC.restype = wintypes.HDC
+    user32.ReleaseDC.argtypes = [wintypes.HWND, wintypes.HDC]
+    user32.ReleaseDC.restype = ctypes.c_int
+    gdi32.DeleteObject.argtypes = [wintypes.HGDIOBJ]
+    gdi32.DeleteObject.restype = wintypes.BOOL
+    gdi32.GetDIBits.argtypes = [wintypes.HDC, wintypes.HBITMAP, wintypes.UINT, wintypes.UINT,
+                                ctypes.c_void_p, ctypes.POINTER(BITMAPINFOHEADER), wintypes.UINT]
+    gdi32.GetDIBits.restype = ctypes.c_int
+
+    full_path = str(Path(ico).resolve())
+    decoded = {}
+    dc = user32.GetDC(None)
+    if not dc:
+        raise RuntimeError("GetDC failed")
+    try:
+        for size in sizes:
+            h = user32.LoadImageW(None, full_path, 1, size, size, 0x10)  # IMAGE_ICON, LR_LOADFROMFILE
+            if not h:
+                raise RuntimeError(f"LoadImageW failed for {size} px (win32 error {ctypes.get_last_error()})")
+            info = ICONINFO()
+            try:
+                if not user32.GetIconInfo(h, ctypes.byref(info)):
+                    raise RuntimeError(f"GetIconInfo failed for {size} px")
+                bmi = BITMAPINFOHEADER(biSize=40, biWidth=size, biHeight=-size, biPlanes=1, biBitCount=32)
+                buf = ctypes.create_string_buffer(size * size * 4)
+                lines = gdi32.GetDIBits(dc, info.hbmColor, 0, size, buf, ctypes.byref(bmi), 0)
+                if lines != size:
+                    raise RuntimeError(f"GetDIBits read {lines} lines out of {size}")
+                decoded[size] = Image.frombytes("RGBA", (size, size), buf.raw, "raw", "BGRA")
+            finally:
+                if info.hbmColor:
+                    gdi32.DeleteObject(info.hbmColor)
+                if info.hbmMask:
+                    gdi32.DeleteObject(info.hbmMask)
+                user32.DestroyIcon(h)
+    finally:
+        user32.ReleaseDC(None, dc)
+    return decoded
+
+
 def verify_with_windows(ico: Path) -> list:
     """Decodes every size with LoadImage (Windows) and compares with the images in the file.
     Returns [(size, maximum difference out of 255)]."""
     images = read_ico(ico)
+    if sys.platform == "win32":
+        decoded = _decode_with_windows_ctypes(ico, list(images))
+        return [(t, max(abs(p - q) for p, q in zip(decoded[t].tobytes(), ref.tobytes())))
+                for t, ref in images.items()]
     ps = shutil.which("pwsh") or shutil.which("powershell")
     if not ps:
         raise RuntimeError("PowerShell not found")

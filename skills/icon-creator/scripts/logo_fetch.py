@@ -43,6 +43,7 @@ import unicodedata
 import urllib.error
 import urllib.parse
 import urllib.request
+from concurrent.futures import ThreadPoolExecutor
 from html.parser import HTMLParser
 from pathlib import Path
 
@@ -587,17 +588,26 @@ def run_search(a) -> None:
         chosen = [c for c in connectors.values() if c["type"] != "website" or site]
     words = host_of(a.query).split(".")[-2] if site else a.query
     forms = query_forms(words)
-    hits, errors = [], []
-    for c in chosen:
+    def _query_one(c: dict) -> tuple[list[dict], str | None]:
         try:
             if c["type"] == "website":
-                hits += search_site(c, a.query, a.limit)
-            elif c["type"] == "iconify":
-                hits += search_iconify(c, words, forms, a.limit)
-            else:
-                hits += search_listing(c, words, a.limit, a.refresh)
+                return search_site(c, a.query, a.limit), None
+            if c["type"] == "iconify":
+                return search_iconify(c, words, forms, a.limit), None
+            return search_listing(c, words, a.limit, a.refresh), None
         except FetchError as e:
-            errors.append(f"{c['name']}: {e}")
+            return [], f"{c['name']}: {e}"
+
+    hits, errors = [], []
+    if len(chosen) > 1:
+        with ThreadPoolExecutor(max_workers=min(6, len(chosen))) as pool:
+            results = list(pool.map(_query_one, chosen))
+    else:
+        results = [_query_one(c) for c in chosen]
+    for c_hits, err in results:
+        hits += c_hits
+        if err:
+            errors.append(err)
     if a.json:
         print(json.dumps({"query": a.query, "hits": hits, "errors": errors}, ensure_ascii=False, indent=2))
         return
