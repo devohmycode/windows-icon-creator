@@ -66,6 +66,19 @@ def props_of(el, rules):
     return out
 
 
+def _parse_opacity(value, default: float = 1.0) -> float:
+    if value is None:
+        return default
+    s = str(value).strip().lower()
+    if not s or s in ("inherit", "initial", "unset"):
+        return default
+    try:
+        v = float(s[:-1]) / 100.0 if s.endswith("%") else float(s)
+        return min(1.0, max(0.0, v))
+    except ValueError:
+        return default
+
+
 def rgb(value, gradients):
     value = value.strip()
     m = re.match(r"url\(#([^)]+)\)", value)
@@ -76,15 +89,25 @@ def rgb(value, gradients):
         return tuple(sum(c[k] for c in cols) / len(cols) for k in range(3)) if cols else (0, 0, 0)
     if value.startswith("#"):
         h = value[1:]
-        if len(h) == 3:
-            h = "".join(ch * 2 for ch in h)
-        return tuple(int(h[k:k + 2], 16) for k in (0, 2, 4))
-    m = re.match(r"rgb\(([^)]*)\)", value)
+        if len(h) in (3, 4):
+            h = "".join(ch * 2 for ch in h[:3])
+        elif len(h) == 8:
+            h = h[:6]
+        if len(h) == 6:
+            return tuple(int(h[k:k + 2], 16) for k in (0, 2, 4))
+    m = re.match(r"rgba?\(([^)]*)\)", value, re.I)
     if m:
-        return tuple(float(v.strip().rstrip("%")) * (2.55 if v.strip().endswith("%") else 1)
-                     for v in m.group(1).replace(" ", ",").split(",") if v.strip())[:3]
+        parts = [v.strip() for v in re.split(r"[\s,/]+", m.group(1).strip()) if v.strip()]
+        if len(parts) >= 3:
+            return tuple(float(v.rstrip("%")) * (2.55 if v.endswith("%") else 1) for v in parts[:3])
     named = {"white": (255, 255, 255), "black": (0, 0, 0)}
-    return named.get(value.lower())
+    if value.lower() in named:
+        return named[value.lower()]
+    try:
+        from PIL import ImageColor
+        return ImageColor.getrgb(value)[:3]
+    except (ImportError, ValueError):
+        return None
 
 
 def gradient_stops(root):
@@ -126,8 +149,9 @@ def convert(src: Path, dst: Path, gap: float = 3.0, light_limit: float = 0.80) -
         if tag(el) in ("defs", "style", "title", "desc", "metadata", "clipPath", "mask",
                        "linearGradient", "radialGradient", "symbol"):
             return
-        props = {**inherited, **{k: v for k, v in props_of(el, rules).items() if k != "opacity"}}
-        opacity = inherited.get("_opacity", 1.0) * float(props_of(el, rules).get("opacity", 1))
+        el_props = props_of(el, rules)
+        props = {**inherited, **{k: v for k, v in el_props.items() if k != "opacity"}}
+        opacity = inherited.get("_opacity", 1.0) * _parse_opacity(el_props.get("opacity"))
         props["_opacity"] = opacity
         tr = transforms + ([el.get("transform")] if el.get("transform") else [])
         clip = el.get("clip-path") or clip
@@ -138,7 +162,7 @@ def convert(src: Path, dst: Path, gap: float = 3.0, light_limit: float = 0.80) -
             if fill == "none":
                 counts["skipped"] += 1
                 return
-            alpha = opacity * float(props.get("fill-opacity", 1))
+            alpha = opacity * _parse_opacity(props.get("fill-opacity"))
             color = rgb(fill, grads) or (0, 0, 0)
             if alpha < 0.45:
                 counts["skipped"] += 1

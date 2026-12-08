@@ -105,6 +105,7 @@ def cmd_verify(a) -> None:
             failed.append(ico.stem)
     if failed:
         print(f"WARNING: Windows does not read every size exactly: {', '.join(failed)}")
+        sys.exit(1)
     else:
         print("Windows reads every size exactly" + (f" ({len(a.icos)} icons)." if many else "."))
 

@@ -27,9 +27,10 @@ _pictures = {}
 def tile_picture(n: int, color: str, depth: float = 1.0):
     """(data URI, tile box) of the theme's tile in `color` at n px, or None without templates.
     Sizes the theme lacks (20, 40) come from the next larger template, reduced."""
-    key = (n, color, depth)
+    root = paths.root()
+    key = (root, n, color, depth)
     if key not in _pictures:
-        tile_dir = paths.root() / "_source" / "third-party" / "captiva-tile"
+        tile_dir = root / "_source" / "third-party" / "captiva-tile"
         sizes = sorted(int(p.stem) for p in tile_dir.glob("*.png") if p.stem.isdigit()) if tile_dir.is_dir() else []
         src = next((s for s in sizes if s >= n), None)
         if src is None:
@@ -58,11 +59,13 @@ _art = {}
 
 def art_spec(style: str) -> dict:
     """imports.<style> of series.json (art: Name -> ref, art_sources: where each kind lies)."""
-    if ("spec", style) not in _art:
+    root = paths.root()
+    key = (root, "spec", style)
+    if key not in _art:
         import json
-        series = json.loads((paths.root() / "_source" / "series.json").read_text(encoding="utf-8"))
-        _art[("spec", style)] = series.get("imports", {}).get(style, {})
-    return _art[("spec", style)]
+        series = json.loads((root / "_source" / "series.json").read_text(encoding="utf-8"))
+        _art[key] = series.get("imports", {}).get(style, {})
+    return _art[key]
 
 
 def art_path(style: str, name: str):
@@ -84,13 +87,15 @@ RENDER_FILL = 2 / 2.3        # the emblem's share of a render's width (blender_e
 
 def render_of(name: str, color: str):
     """The Blender render of the icon's emblem in its color (emblem_3d.py), or None."""
-    if "icons" not in _art:
+    root = paths.root()
+    key = (root, "icons")
+    if key not in _art:
         import json
-        _art["icons"] = json.loads((paths.root() / "_source" / "series.json").read_text(encoding="utf-8"))["icons"]
-    entry = _art["icons"].get(name)
+        _art[key] = json.loads((root / "_source" / "series.json").read_text(encoding="utf-8"))["icons"]
+    entry = _art[key].get(name)
     if not entry:
         return None
-    path = paths.root() / "_source" / "blender" / f"{entry['emblem']}-{color.lstrip('#').upper()}.png"
+    path = root / "_source" / "blender" / f"{entry['emblem']}-{color.lstrip('#').upper()}.png"
     return path if path.exists() else None
 
 

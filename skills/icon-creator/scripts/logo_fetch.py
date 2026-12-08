@@ -58,6 +58,7 @@ if hasattr(sys.stdout, "reconfigure"):
 # Some sites refuse requests without a browser-like User-Agent.
 USER_AGENT = "Mozilla/5.0 (Windows NT 10.0; Win64; x64) icon-creator/1.0 (logo_fetch.py)"
 TIMEOUT = 30
+MAX_DOWNLOAD = 20 * 1024 * 1024
 CACHE_DAYS = 7
 EXIT_PLAN = 3
 TYPES = ("iconify", "jsdelivr-npm", "jsdelivr-gh", "website")
@@ -86,12 +87,21 @@ class FetchError(Exception):
 
 def http(url: str, accept: str | None = None) -> tuple[bytes, str, str]:
     """(body, content type, final URL) of a GET request."""
+    scheme = urllib.parse.urlsplit(url).scheme.lower()
+    if scheme not in ("http", "https"):
+        raise FetchError(f"unsupported URL scheme {scheme!r} ({url})")
     headers = {"User-Agent": USER_AGENT}
     if accept:
         headers["Accept"] = accept
     try:
         with urllib.request.urlopen(urllib.request.Request(url, headers=headers), timeout=TIMEOUT) as r:
-            return r.read(), r.headers.get("Content-Type", ""), r.geturl()
+            final = r.geturl()
+            if urllib.parse.urlsplit(final).scheme.lower() not in ("http", "https"):
+                raise FetchError(f"redirected to unsupported URL scheme ({final})")
+            data = r.read(MAX_DOWNLOAD + 1)
+            if len(data) > MAX_DOWNLOAD:
+                raise FetchError(f"response exceeds {MAX_DOWNLOAD // (1024 * 1024)} MB ({url})")
+            return data, r.headers.get("Content-Type", ""), final
     except urllib.error.HTTPError as e:
         detail = ""
         try:

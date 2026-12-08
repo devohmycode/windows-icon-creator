@@ -192,7 +192,9 @@ def write_ico(path: Path, images: dict) -> None:
     blocks = []
     for t in sizes:
         im = images[t].convert("RGBA")
-        if im.width >= 256:
+        if not (1 <= im.width <= 256 and 1 <= im.height <= 256):
+            raise ValueError(f"ICO image dimensions must be between 1 and 256 px, got {im.width}x{im.height}")
+        if im.width == 256 or im.height == 256:
             buf = io.BytesIO()
             im.save(buf, "PNG", optimize=True)
             blocks.append(buf.getvalue())

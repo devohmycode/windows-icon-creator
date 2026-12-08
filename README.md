@@ -20,7 +20,7 @@ npx skills add devohmycode/windows-icon-creator
 ## Requirements
 
 Windows 10 or 11; Python 3.10+ with Pillow; Microsoft Edge or Chrome (headless SVG rendering);
-PowerShell. Optional: vtracer (PNG logos to pictograms), Blender 5.1+ (3D emblems).
+PowerShell. Optional: vtracer (PNG logos to pictograms), Blender 4.2+ (3D emblems).
 `skills/icon-creator/scripts/doctor.ps1` checks all of this, prints the exact fix for anything
 missing, and installs the components you name (`-Install`), with your consent.
 

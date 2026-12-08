@@ -168,7 +168,10 @@ def _fragment(el) -> str:
 
 def read_emblem_svg(path: Path) -> dict:
     root = ET.parse(path).getroot()
-    vb = [float(v) for v in root.get("viewBox").replace(",", " ").split()]
+    vb_raw = root.get("viewBox")
+    if not vb_raw:
+        raise ValueError(f"{path}: missing viewBox attribute")
+    vb = [float(v) for v in vb_raw.replace(",", " ").split()]
     groups = {el.get("id"): el for el in root.iter() if el.get("id") in ("shape", "details")}
     if "shape" not in groups:
         raise ValueError(f'{path}: the element id="shape" is missing')
@@ -943,10 +946,10 @@ INK_BLACK, INK_PAPER = "#141418", "#F6F3ED"
 INK_RULE = {16: 1, 20: 1, 24: 1, 32: 2, 40: 2, 48: 2, 64: 3, 96: 4, 256: 8}
 
 
-def _band(n, c, i, above, color):
+def _band(n, c, i, above, color, shape="folder"):
     """A horizontal band in the category color across the whole face, sitting just above the
     emblem box so that it never crosses it. above: top of the emblem, in icon pixels."""
-    l, r, top, bottom, _ = face_of("folder", n)
+    l, r, top, bottom, _ = face_of(shape, n)
     h = INK_RULE[n]
     y = min(max(top + h, above - h - max(1, round(n / 64))), bottom - 2 * h)
     return (f'<g clip-path="url(#clip{i})"><rect x="{l}" y="{num(y)}" width="{r - l}" height="{h}" '
@@ -958,7 +961,7 @@ def style_ink(n, c, d, i, shape="folder"):
     emblem is knocked out of cream paper and the category color is a rule above it."""
     df, bf, d = carrier(shape, n, i, d, back=INK_BLACK, front=INK_BLACK, light=(INK_PAPER, None))
     de, be = paint_mono(d, n, i, INK_PAPER)
-    return df + de, bf + _band(n, c, i, pixel_box(d)[1], tone(c, L=0.55, chroma=1.15)) + be
+    return df + de, bf + _band(n, c, i, pixel_box(d)[1], tone(c, L=0.55, chroma=1.15), shape) + be
 
 
 def style_ruled(n, c, d, i, shape="folder"):
@@ -967,7 +970,7 @@ def style_ruled(n, c, d, i, shape="folder"):
     df, bf, d = carrier(shape, n, i, d, back=INK_PAPER, front=INK_PAPER,
                         stroke=(INK_BLACK, STROKE_WIDTH[n]), light=(INK_BLACK, None))
     de, be = paint_mono(d, n, i, INK_BLACK)
-    return df + de, bf + _band(n, c, i, pixel_box(d)[1], tone(c, L=0.50, chroma=1.2)) + be
+    return df + de, bf + _band(n, c, i, pixel_box(d)[1], tone(c, L=0.50, chroma=1.2), shape) + be
 
 
 def style_imprint(n, c, d, i, shape="folder"):
@@ -1274,8 +1277,8 @@ def fit(root: Path, name: str) -> None:
     path = emb.folder / "master.svg"
     text = path.read_text(encoding="utf-8")
     x, y, w, h = tight_box(text, emb.master["viewbox"])
-    path.write_text(re.sub(r'viewBox="[^"]*"', f'viewBox="{num(x)} {num(y)} {num(w)} {num(h)}"', text, count=1),
-                    encoding="utf-8")
+    path.write_text(re.sub(r'''viewBox=(["'])[^"']*\1''', f'viewBox="{num(x)} {num(y)} {num(w)} {num(h)}"',
+                           text, count=1), encoding="utf-8")
     print(f"{path}: viewBox = {num(x)} {num(y)} {num(w)} {num(h)}")
 
 

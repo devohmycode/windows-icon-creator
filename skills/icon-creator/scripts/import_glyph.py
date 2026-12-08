@@ -96,6 +96,13 @@ def emblem_from_svg(text: str, emblem: str, root: str | Path | None = None, desc
     return folder
 
 
+def _safe_xml_comment(text: str) -> str:
+    """XML comments must not contain '--' or end with '-'."""
+    while "--" in text:
+        text = text.replace("--", "- -")
+    return text.rstrip("-")
+
+
 def import_svg(text: str, folder: Path, name: str, description: str, license_: str, origin: str,
                extra: dict | None = None) -> None:
     root = ET.fromstring(text)
@@ -106,9 +113,10 @@ def import_svg(text: str, folder: Path, name: str, description: str, license_: s
     x, y, w, h = tight_box(text, vb)
     folder.mkdir(parents=True, exist_ok=True)
     (folder / "source.svg").write_text(text, encoding="utf-8")
+    comment = _safe_xml_comment(f"{description} ; license {license_} ; {origin}")
     (folder / "master.svg").write_text(
         f'<svg xmlns="{SVG_NS}" viewBox="{num(x)} {num(y)} {num(w)} {num(h)}">\n'
-        f'  <!-- {description} ; license {license_} ; {origin} -->\n'
+        f'  <!-- {comment} -->\n'
         f'  <g id="shape"{attrs}>{children}</g>\n'
         f'  <g id="details"/>\n</svg>\n', encoding="utf-8")
     meta = {"name": name, "description": description, "license": license_, "source": origin, **(extra or {}),
@@ -127,6 +135,7 @@ def main() -> None:
     ap.add_argument("--filled", action="store_true", help="Material: filled version")
     ap.add_argument("--license", default="to be stated", help="license, for 'file'")
     ap.add_argument("--root", help="icons folder (default: the one paths.py finds)")
+    ap.add_argument("--yes", action="store_true", help="download without asking first (otherwise prints the plan and exits 3)")
     a = ap.parse_args()
     folder = emblem_folder(a.emblem, a.root)
     if (folder / "emblem.json").exists():
@@ -137,6 +146,11 @@ def main() -> None:
                         a.license, str(path))
         return
     url = url_for(a.source, a.name, a.size, a.style, a.filled)
+    allowed = a.yes or paths.settings().get("downloads") == "allow"
+    if not allowed:
+        print(f"Plan: 1 file to download\n  from    {url}\n  to      {folder}\n  license {LICENSES[a.source]}")
+        print("\nNothing downloaded. Ask the user for consent, then rerun the same command with --yes.")
+        sys.exit(3)
     request = urllib.request.Request(url, headers={"User-Agent": "icon-creator"})
     try:
         with urllib.request.urlopen(request, timeout=30) as r:
