@@ -35,6 +35,8 @@ except ImportError:
 FOLDER_SIZES = (16, 20, 24, 32, 40, 48, 64, 96, 256)
 APP_SIZES = (16, 20, 24, 30, 32, 36, 40, 48, 60, 64, 72, 80, 96, 256)
 SUPERSAMPLE = 4
+CAPTURE_ATTEMPTS = 3     # browser launches per batch before giving up
+CAPTURE_PATIENCE = 25    # seconds to wait for a screenshot before launching again
 LIGHT_BG = (255, 255, 255)
 DARK_BG = (25, 25, 25)  # close to File Explorer's dark theme background
 BROWSERS = (
@@ -67,9 +69,8 @@ def browser() -> Path:
              f"(or set {BROWSER_ENV} to a Chromium browser). Run {HERE / 'doctor.ps1'} for help.")
 
 
-def _capture(batch: list, folder: Path) -> dict:
+def _capture(batch: list, folder: Path, k: int = SUPERSAMPLE) -> dict:
     """Renders a batch of SVGs side by side in one browser screenshot, then crops and reduces."""
-    k = SUPERSAMPLE
     x, parts, boxes = 0, [], {}
     for i, (key, n, svg) in enumerate(batch):
         f = folder / f"s{i}.svg"
@@ -78,25 +79,38 @@ def _capture(batch: list, folder: Path) -> dict:
                      f'style="position:absolute;left:{x}px;top:0">')
         boxes[key] = (x, 0, x + n * k, n * k)
         x += n * k + 8
-    page, shot = folder / "page.html", folder / "shot.png"
+    page = folder / "page.html"
     page.write_text('<!doctype html><meta charset="utf-8"><style>html,body{margin:0;'
                     'background:transparent;overflow:hidden}</style>' + "".join(parts), encoding="utf-8")
     height = max(n for _, n, _ in batch) * k
-    subprocess.run([
-        str(browser()), "--headless=new", "--disable-gpu", "--hide-scrollbars",
-        "--no-first-run", "--no-default-browser-check", "--disable-extensions",
-        f"--user-data-dir={folder / 'profile'}", "--force-device-scale-factor=1",
-        "--force-color-profile=srgb", "--default-background-color=00000000",
-        f"--window-size={x},{height}", f"--screenshot={shot}", page.as_uri(),
-    ], check=True, capture_output=True, timeout=120)
-    sheet = _wait_for_image(shot)
+    # About one launch in forty never writes its screenshot (Edge, several batches in parallel);
+    # a fresh launch with a new profile then succeeds, so wait a while and try again rather than
+    # waiting the whole deadline. A batch normally takes 2 to 13 s.
+    for attempt in range(1, CAPTURE_ATTEMPTS + 1):
+        shot = folder / f"shot{attempt}.png"
+        # The browser's output goes to a file, not a pipe: batches launch in parallel threads, and
+        # a browser process of one batch can inherit the pipe of another, whose run() then waits
+        # for that process to end (minutes, seen with --compare); a file never blocks.
+        with open(folder / f"browser{attempt}.log", "wb") as log:
+            subprocess.run([
+                str(browser()), "--headless=new", "--disable-gpu", "--hide-scrollbars",
+                "--no-first-run", "--no-default-browser-check", "--disable-extensions",
+                f"--user-data-dir={folder / f'profile{attempt}'}", "--force-device-scale-factor=1",
+                "--force-color-profile=srgb", "--default-background-color=00000000",
+                f"--window-size={x},{height}", f"--screenshot={shot}", page.as_uri(),
+            ], check=True, stdin=subprocess.DEVNULL, stdout=log, stderr=subprocess.STDOUT, timeout=120)
+        last = attempt == CAPTURE_ATTEMPTS
+        sheet = _wait_for_image(shot, 60 if last else CAPTURE_PATIENCE, required=last)
+        if sheet is not None:
+            break
     return {key: sheet.crop(b).convert("RGBa").reduce(k).convert("RGBA") for key, b in boxes.items()}
 
 
-def _wait_for_image(path: Path, seconds: float = 60) -> Image.Image:
+def _wait_for_image(path: Path, seconds: float = 60, required: bool = True) -> Image.Image | None:
     """The screenshot, once it is there and complete. The browser's launcher can return at once
     and leave the capture to a process that goes on in the background (seen with Edge: exit code 0
-    after 0.1 s, the file a few seconds later), so the file may not exist yet, or be half written."""
+    after 0.1 s, the file a few seconds later), so the file may not exist yet, or be half written.
+    Past the deadline: exits, or returns None when not required (the caller tries again)."""
     deadline = time.monotonic() + seconds
     while True:
         try:
@@ -104,11 +118,13 @@ def _wait_for_image(path: Path, seconds: float = 60) -> Image.Image:
                 return image.convert("RGBA")
         except (OSError, SyntaxError):   # missing or incomplete
             if time.monotonic() > deadline:
+                if not required:
+                    return None
                 sys.exit(f"The browser did not write its screenshot within {seconds:.0f} s: {path}")
             time.sleep(0.2)
 
 
-def render(items: list) -> dict:
+def render(items: list, supersample: int = SUPERSAMPLE) -> dict:
     """Renders SVGs at their exact size.
 
     items: list of (key, size, svg), svg being SVG text or a file path.
@@ -117,7 +133,7 @@ def render(items: list) -> dict:
     batches, batch, width = [], [], 0
     for key, n, svg in items:
         text = svg if str(svg).lstrip().startswith("<") else Path(svg).read_text(encoding="utf-8")
-        w = n * SUPERSAMPLE + 8
+        w = n * supersample + 8
         if batch and width + w > 4096:
             batches.append(batch)
             batch, width = [], 0
@@ -131,7 +147,7 @@ def render(items: list) -> dict:
             i, content = i_batch
             d = Path(root, f"batch{i}")
             d.mkdir()
-            return _capture(content, d)
+            return _capture(content, d, supersample)
         with ThreadPoolExecutor(max_workers=4) as ex:
             for r in ex.map(run, enumerate(batches)):
                 result.update(r)
@@ -251,6 +267,21 @@ def inspect_ico(path: Path) -> list:
         fmt = "PNG" if data[offset:offset + 8] == b"\x89PNG\r\n\x1a\n" else "BMP"
         entries.append((w or 256, h or 256, bits, fmt, size))
     return entries
+
+
+def png_supersample(size: int) -> int:
+    """Supersampling for a large PNG, 1024 px of canvas at most: the browser fails to capture a
+    4096 px screenshot, and filters (turbulence, blur) take a minute at 2048 px against 3 s at 1024."""
+    return max(1, min(SUPERSAMPLE, 1024 // size))
+
+
+def write_png(source, size: int, path: Path) -> Path:
+    """An icon's largest drawing (SVG text or file) rendered at `size` px as a PNG: the SVG scales
+    without loss, so the PNG may be larger than the .ico's 256 px."""
+    image = render([("png", size, source)], png_supersample(size))["png"]
+    path.parent.mkdir(parents=True, exist_ok=True)
+    image.save(path, optimize=True)
+    return path
 
 
 def build(sources: dict, sizes, ico: Path, sheet: Path | None = None) -> dict:

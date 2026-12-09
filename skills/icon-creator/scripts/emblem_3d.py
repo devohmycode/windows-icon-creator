@@ -10,8 +10,13 @@ Emblems drawn with strokes are skipped (Blender's SVG import gives a stroke no t
 style keeps their flat emblem.
 
 Usage:
-    python emblem_3d.py render captiva3d [--force] [--root <icons folder>]
-                                                        only missing renders unless --force
+    python emblem_3d.py render captiva3d [--force] [--only Name,Name] [--root <icons folder>]
+                                                     only missing renders unless --force
+    python emblem_3d.py render isometric             the emblem standing on a plinth in three-quarter
+                                                     view (glossy plastic of the color, white inlays,
+                                                     a dark plinth): _source/blender/iso/
+    python emblem_3d.py render coin3d                white plastic, the details cut through it
+                                                     instead of inlaid: _source/blender/coin/
 Blender: the BLENDER environment variable, else the newest C:/Program Files/Blender Foundation/*.
 """
 import json
@@ -37,8 +42,12 @@ def accent_of(color: str) -> str:
     return tone(color, L=0.50, chroma=1.2)
 
 
-def render_path(emblem: str, color: str) -> Path:
-    return OUT / f"{emblem}-{color.lstrip('#').upper()}.png"
+# styles whose renders use another view of the emblem, in their own folder
+VIEWS = {"isometric": "iso", "coin3d": "coin"}
+
+
+def render_path(emblem: str, color: str, view: str | None = None) -> Path:
+    return (OUT / view if view else OUT) / f"{emblem}-{color.lstrip('#').upper()}.png"
 
 
 def emblem_dir(name: str) -> Path:
@@ -89,15 +98,17 @@ def main() -> None:
     if "--root" in sys.argv[:-1]:
         ROOT = paths.set_root(paths.resolve_root(sys.argv[sys.argv.index("--root") + 1]))
         OUT = ROOT / "_source" / "blender"
+    view = VIEWS.get(style)
+    only = set(sys.argv[sys.argv.index("--only") + 1].split(",")) if "--only" in sys.argv[:-1] else None
     series = json.loads((ROOT / "_source" / "series.json").read_text(encoding="utf-8"))
     originals = series.get("imports", {}).get(style, {}).get("icons", {})
     jobs, skipped, have = [], [], 0
     seen = set()
     for name, entry in series["icons"].items():
-        if name in originals:
+        if name in originals or (only and name not in only):
             continue
         emblem, color = entry["emblem"], entry["color"]
-        out = render_path(emblem, color)
+        out = render_path(emblem, color, view)
         if (emblem, color) in seen:
             continue
         seen.add((emblem, color))
@@ -111,14 +122,20 @@ def main() -> None:
         meta_file = emblem_dir(emblem) / "emblem.json"
         mats = json.loads(meta_file.read_text(encoding="utf-8")).get("materials", {}) if meta_file.exists() else {}
         shape, details = split(emblem)
-        jobs.append({"shape": str(shape), "details": str(details) if details else None, "out": str(out),
-                     "size": 512, "accent": accent_of(color),
-                     "shape_mat": mats.get("shape", "plastic"), "details_mat": mats.get("details", "accent")})
+        job = {"shape": str(shape), "details": str(details) if details else None, "out": str(out),
+               "size": 512, "accent": accent_of(color),
+               "shape_mat": mats.get("shape", "plastic"), "details_mat": mats.get("details", "accent")}
+        if view == "coin":   # white plastic with its details cut through, the coin showing in them
+            job.update(details_mode="cut")
+        if view == "iso":
+            job.update(view="iso", accent=tone(color, L=0.60, chroma=1.2), shape_mat="accent",
+                       details_mat="plastic", plinth_mat=tone(color, L=0.30, chroma=0.45))
+        jobs.append(job)
     print(f"{len(jobs)} to render, {have} already rendered, {len(set(skipped))} emblems drawn with strokes "
           f"kept flat: {', '.join(sorted(set(skipped)))}")
     if not jobs:
         return
-    OUT.mkdir(parents=True, exist_ok=True)
+    (OUT / view if view else OUT).mkdir(parents=True, exist_ok=True)
     if not run_jobs(jobs, OUT / "jobs.json"):
         sys.exit(1)
 

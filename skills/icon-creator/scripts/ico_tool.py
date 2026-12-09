@@ -19,6 +19,8 @@
     python ico_tool.py overlay <original.svg|png|ico> <drawn.svg> --out overlay.png
         Both silhouettes at 256 px, bounding boxes aligned: the original's ink in orange, the
         drawing's in blue, the overlap grey, then both at 48 and 16 px; prints the IoU.
+    python ico_tool.py png <a.ico> <b.ico>... [--out <dir>]
+        The largest image of each .ico (256 px) as <dir>/<Name>.png (default: PNG/ next to the .ico).
 """
 from __future__ import annotations
 
@@ -141,6 +143,16 @@ def cmd_board(a) -> None:
     board_sheet({Path(f).stem: read_ico(Path(f)) for f in a.icos}, Path(a.out),
                 tuple((a.bg or ",".join(env_backgrounds(["#FFFFFF", "#191919"]))).split(",")))
     print(a.out)
+
+
+def cmd_png(a) -> None:
+    for path in a.icos:
+        ico = Path(path)
+        images = read_ico(ico)
+        folder = Path(a.out) if a.out else ico.parent / "PNG"
+        folder.mkdir(parents=True, exist_ok=True)
+        images[max(images)].save(folder / f"{ico.stem}.png", optimize=True)
+    print(f"{len(a.icos)} PNG written" + (f" to {a.out}" if a.out else " (PNG/ next to each .ico)"))
 
 
 def cmd_lint(a) -> None:
@@ -317,6 +329,10 @@ def main() -> None:
     p.add_argument("drawn")
     p.add_argument("--out", required=True)
     p.set_defaults(f=cmd_overlay)
+    p = sp.add_parser("png", help="largest image of each .ico as a PNG, for a gallery")
+    p.add_argument("icos", nargs="+")
+    p.add_argument("--out", help="folder of the PNG (default: PNG/ next to each .ico)")
+    p.set_defaults(f=cmd_png)
     a = ap.parse_args()
     a.f(a)
 

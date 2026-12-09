@@ -66,6 +66,7 @@ and `ico_tool.py board` use, instead of a guessed wallpaper.
 <icons root>/                        ← the icons folder: run the commands from here
 ├── <style>/<Name>.ico               ← finished icons, one folder per style of the series
 │                                        (<Name>.ico at the root for a series without style folders)
+├── <style>/PNG/<Name>.png           ← optional gallery (--png, or ico_tool.py png)
 ├── _source/
 │   ├── series.json                  ← the series: styles, sizes; emblem, color and shape of each icon
 │   ├── assignments.json             ← icons applied by apply_icons.ps1, with the values to restore
@@ -79,7 +80,7 @@ and `ico_tool.py board` use, instead of a guessed wallpaper.
 ```
 <skills folder>/icon-creator/
 ├── scripts/     folder_icons.py, engine.py, styles_material.py, styles_captiva.py,
-│                styles_squircle.py, themes.py, theme_from_source.py, theme_import.py,
+│                styles_squircle.py, styles_craft.py, styles_round.py, styles_advanced.py, themes.py, theme_from_source.py, theme_import.py,
 │                theme_tile.py, emblem_3d.py, logo_fetch.py, import_glyph.py, mono_logo.py,
 │                legibility.py, ico_tool.py, prototype.py, environment.py, paths.py,
 │                doctor.ps1, env_probe.ps1, apply_icons.ps1, apply_folder_icon.ps1,
@@ -116,9 +117,10 @@ emblem.
  "icons": {"Text": {"emblem": "text", "color": "#3E63DD", "shape": "file"},
            "Notes": {"emblem": "text", "color": "#30A46C"}}}
 ```
-`shape` is what carries the emblem: `folder` when absent (a folder), `tile` (an application, a
-shortcut, a system object such as the recycle bin), `file` (a file type), `drive` (a drive).
-Every style draws every shape.
+`shape` is what carries the emblem: `folder` when absent (an icon for a folder), `tile` (an
+application, a shortcut, a system object such as the recycle bin), `file` (a file type), `drive`
+(a drive). No style draws a folder shape: an icon for a folder is drawn as a tile, the emblem
+alone on the style's tile, as an application (`icon_svg` in folder_icons.py, for every style).
 
 `styles` (optional) produces the series in several styles, one folder each (`obsidian/Text.ico`,
 `tinted/Text.ico`…): every build fills every folder. `style` is the main one: its previews and
@@ -135,7 +137,9 @@ From the icons folder (or with `--root`; see Roots and scopes):
 | Read the Windows theme, accent and wallpapers | `python $S/environment.py` (run again when they change) |
 | Build the whole series | `python $S/folder_icons.py` (in every style folder; ~3 s per icon and style) |
 | Build one icon | `python $S/folder_icons.py Text` |
-| First build of a new icon (adds it to the series; the emblem must exist) | `python $S/folder_icons.py Text --emblem text --color "#3E63DD" --shape file` (no `--shape`: a folder) |
+| Also write a PNG of each icon, for a gallery (off by default) | `python $S/folder_icons.py [names] --png` → `<style>/PNG/<Name>.png` at 512 px (`--png 1024`: another size; the largest drawing is rendered again, the SVG scales without loss; pictures imported from a theme and Blender renders are enlarged past their own size) |
+| PNG of icons already built, without rebuilding | `python $S/ico_tool.py png A.ico B.ico …` → their 256 px image in `PNG/` next to each .ico (`--out <dir>` elsewhere) |
+| First build of a new icon (adds it to the series; the emblem must exist) | `python $S/folder_icons.py Text --emblem text --color "#3E63DD" --shape file` (no `--shape`: an icon for a folder, drawn as a tile) |
 | Show a prototype before building or applying | `python $S/folder_icons.py Text --prototype` (one style: a PNG sheet; several icons or styles: an HTML page; `--no-open` writes without opening) |
 | Compare the styles for an icon | `python $S/folder_icons.py Text --compare` → `_source/Text/styles.png` |
 | Switch the whole series to a style (no style folders) | `python $S/folder_icons.py --style glass` |
@@ -143,9 +147,10 @@ From the icons folder (or with `--root`; see Roots and scopes):
 | Find a brand or application logo on the web | `python $S/logo_fetch.py search firefox` → refs; `… get simpleicons:firefoxbrowser --name Firefox --art captivamono` prints the plan and exits 3; rerun with `--yes` once the user agreed |
 | Take some icons of a style from a free icon theme (downloaded with the user's consent) | `imports.<style>` in series.json: `theme` (its folder of `NxN/` pictures), `license`, `source`, `icons` (Name → picture path without .png); `python $S/theme_import.py check captiva` lists them; `folder_icons.py` then converts those pictures instead of drawing; `art` and `art_sources` put downloaded illustrations on a style's tile |
 | Recover the common tile of such a theme, to draw the other icons on it | `python $S/theme_tile.py build captiva` (median of the theme's pictures, per size); `theme_tile.py sheet captiva` shows it in a few colors |
-| Render emblems in 3D with Blender | `python $S/emblem_3d.py render captiva3d` (only missing renders; `--force` redoes them): `_source/blender/<emblem>-<RRGGBB>.png`, then build the style. Blender: `BLENDER` or the newest install. `emblem.json` `materials`: `{"shape": "metal", "details": "accent"}` |
+| Render emblems in 3D with Blender (captiva3d, coin3d, isometric) | `python $S/emblem_3d.py render captiva3d` (only missing renders; `--force` redoes them; `--only Name,Name` limits them): `_source/blender/<emblem>-<RRGGBB>.png` (`render coin3d` → `_source/blender/coin/`, details cut through; `render isometric` → `_source/blender/iso/`, on a plinth), then build the style. Stroke emblems cannot be rendered (coin3d draws them flat). Blender: `BLENDER` or the newest install. `emblem.json` `materials`: `{"shape": "metal", "details": "accent"}` |
 | Turn colored SVG logos into one-color pictograms (see "Monochrome pictograms from colored logos") | `python $S/mono_logo.py --batch <folder> _source/logos-mono --check` |
-| Draw folders (or files, drives) of a style as the emblem alone, without the shape behind it | `imports.<style>.bare` in series.json: the shapes drawn alone; then rebuild only those icons: `folder_icons.py Games Music … --style <style>` |
+| Draw files or drives of a style as the emblem alone, without the shape behind it (folders always are) | `imports.<style>.bare` in series.json: the shapes drawn alone; then rebuild only those icons: `folder_icons.py Games Music … --style <style>` |
+| Keep the `accent` and `coinaccent` styles in the Windows accent color (an .ico never recolors itself) | `python $S/accent_sync.py` rebuilds `accent/` and `coinaccent/` when the accent changed (`--force`, `--status`); `--watch` rebuilds a few seconds after each change; `--install` starts the watcher at logon (Startup shortcut, no window), `--uninstall` removes it. ~2 min for 2 × 139 icons; record in `_source/accent_state.json` |
 | List the styles (or icons in `series.json`) | `python $S/folder_icons.py --styles [--json]` · `python $S/folder_icons.py --list [--json]` |
 | Start a new emblem from the template | `python $S/folder_icons.py --new-emblem note` → `_source/emblems/note/` |
 | Import a pictogram as an emblem | `python $S/import_glyph.py fluent "Music Note 2" --emblem note` (user's consent: it downloads; for brand logos prefer `logo_fetch.py`) |
@@ -250,9 +255,8 @@ hand.
 - **Every size has its own drawing.** Microsoft says it: scaling the 256 px image down does not
   work. The smaller the icon, the more the defining detail is enlarged and the rest removed.
 - **Fill the canvas.** Application icons fill their cell; next to them on the desktop, a folder
-  drawn with the margins of the Windows folder icon (54 % of the cell) looked small and pale.
-  The folders here use the full width and about 88 % of the height; tiles about 90 % of the
-  cell.
+  drawn with the margins of the Windows folder icon (54 % of the cell) looked small and pale,
+  so folder shapes were dropped altogether: folders get tiles, about 90 % of the cell.
 - **Judge it where it lives.** Look at the 48 px image on the user's real backgrounds: desktop
   wallpaper and File Explorer theme (light or dark), which `environment.py` measures. A color
   that holds on white can vanish on a colored wallpaper or a dark theme.

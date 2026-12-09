@@ -46,7 +46,7 @@ sys.dont_write_bytecode = True  # no __pycache__ inside the skill folder
 sys.path.insert(0, str(Path(__file__).resolve().parent))
 import paths  # noqa: E402
 from engine import (FOLDER_SIZES, build, comparison_sheet, from_oklch, hex_rgb, icon_sheet, mix, num, oklch,  # noqa: E402
-                    render, source_for, tight_box, tone, write_ico)
+                    png_supersample, render, source_for, tight_box, tone, write_ico)
 
 if hasattr(sys.stdout, "reconfigure"):
     sys.stdout.reconfigure(encoding="utf-8", errors="replace")
@@ -1067,18 +1067,33 @@ STYLES.update(styles_captiva.make(globals()))
 import styles_squircle  # noqa: E402
 STYLES.update(styles_squircle.make(globals()))
 INNER_SIZE = dict(styles_squircle.INNER_SIZE)
+# craft styles (ceramic, terminal, wood, leather, blueprint) and two without a tile (glyphonly, isometric)
+import styles_craft  # noqa: E402
+STYLES.update(styles_craft.make(globals()))
+DRAWING_SIZE = dict(styles_craft.DRAWING_SIZE)
+# round styles (badge, button, coin, orb): a disc for every icon, files and drives keep a mark
+import styles_round  # noqa: E402
+STYLES.update(styles_round.make(globals()))
+# advanced styles (liquidglass, mica, vitrail, dotmatrix, neumorph, origami, aurora, comic, marble, watercolor,
+# carbon, glitch, synthwave, sketch, guilloche, pcb): transparency, generated textures
+import styles_advanced  # noqa: E402
+STYLES.update(styles_advanced.make(globals()))
 
 
 def icon_svg(n: int, style: str, color: str, emb: Emblem, shape: str = "folder", name: str = "") -> str:
     """One size of an icon: the style draws the shape (folder, tile, file or drive) and the emblem.
-    The drawing carries the icon's name (d["icon"]) for styles that look something up per icon."""
+    The drawing carries the icon's name (d["icon"]) for styles that look something up per icon.
+    No style draws a folder any more: an icon meant for a folder (shape "folder", the default)
+    is drawn as an application tile, the emblem alone on the style's tile."""
+    if shape == "folder":
+        shape = "tile"
     base = PIXEL_BASE.get(style, {}).get(n)
     if base:   # pixel art: drawn at the base size, every pixel enlarged into a square block
         b, k, m = base
         defs, content = STYLES[style][1](b, color, {**emb.drawing(b, shape), "icon": name}, f"-{n}", shape)
         content = f'<g transform="translate({m} {m}) scale({k})" shape-rendering="crispEdges">{content}</g>'
     else:
-        d = {**emb.drawing(n, shape), "icon": name}
+        d = {**emb.drawing(DRAWING_SIZE.get(style, {}).get(n, n), shape), "icon": name}
         inner = INNER_SIZE.get(style, {}).get(n)
         if inner and shape != "tile":   # the shape's own drawing at the smaller size, for the style to set on its tile
             d = {**d, "inner": emb.drawing(inner[0], shape)}
@@ -1133,13 +1148,16 @@ def _build_fingerprint(sizes, svg_texts: dict[int, str], preview: bool) -> str:
 
 
 def build_icons(root: Path, jobs: list[tuple[str, str, dict, Path | None, bool]], sizes,
-                force: bool = False) -> list[Path]:
+                force: bool = False, png: int | None = None) -> list[Path]:
     """Builds one or more icons in a single batched engine.render() call, skipping icons whose
-    generated SVGs and output files are unchanged unless force is True."""
+    generated SVGs and output files are unchanged unless force is True. With png, also writes
+    <out>/PNG/<Name>.png: the largest drawing rendered at png px, for a gallery (an up-to-date
+    icon still gets its PNG when the file is missing)."""
     cache = _load_build_cache(root)
     cache_dirty = False
     emblems: dict[str, Emblem] = {}
     render_items = []
+    png_items = []
     pending = []
     results: list[Path] = []
 
@@ -1159,7 +1177,11 @@ def build_icons(root: Path, jobs: list[tuple[str, str, dict, Path | None, bool]]
             cache_key = ico.resolve().relative_to(root.resolve()).as_posix()
         except ValueError:
             cache_key = str(ico.resolve())
-        if not force and cache.get(cache_key) == fp and ico.is_file() and (not sheet or sheet.is_file()):
+        png_file = out_dir / "PNG" / f"{name}.png"
+        up_to_date = not force and cache.get(cache_key) == fp and ico.is_file() and (not sheet or sheet.is_file())
+        if png and (not up_to_date or not png_file.is_file()):
+            png_items.append((png_file, (job_idx, "png"), png, svg_texts[max(svg_texts)]))
+        if up_to_date:
             print(f"{ico}  (up to date, style {style})")
             continue
         if preview:
@@ -1183,6 +1205,12 @@ def build_icons(root: Path, jobs: list[tuple[str, str, dict, Path | None, bool]]
             cache[cache_key] = fp
             cache_dirty = True
             print(f"{ico}  ({ico.stat().st_size // 1024} KB, style {style})" + (f" ; preview: {sheet}" if sheet else ""))
+    if png_items:
+        pictures = render([(key, n, svg) for _, key, n, svg in png_items], png_supersample(png))
+        for png_file, key, _, _ in png_items:
+            png_file.parent.mkdir(parents=True, exist_ok=True)
+            pictures[key].save(png_file, optimize=True)
+        print(f"{len(png_items)} PNG of {png} px (PNG/ next to the icons)")
 
     if cache_dirty:
         _save_build_cache(root, cache)
@@ -1190,10 +1218,11 @@ def build_icons(root: Path, jobs: list[tuple[str, str, dict, Path | None, bool]]
 
 
 def build_icon(root: Path, name: str, style: str, entry: dict, sizes, out: Path | None = None,
-               preview: bool = True, force: bool = False) -> Path:
+               preview: bool = True, force: bool = False, png: int | None = None) -> Path:
     """Builds <out>/<Name>.ico (out: the icons folder, or a style's folder). With preview, the SVG
-    of every size and the control sheet go to _source/<Name>/; without, no sheet is written."""
-    return build_icons(root, [(name, style, entry, out, preview)], sizes, force=force)[0]
+    of every size and the control sheet go to _source/<Name>/; without, no sheet is written.
+    With png, also <out>/PNG/<Name>.png at png px."""
+    return build_icons(root, [(name, style, entry, out, preview)], sizes, force=force, png=png)[0]
 
 
 def sheet_backgrounds(root: Path) -> tuple:
@@ -1390,7 +1419,11 @@ def main() -> None:
     ap.add_argument("--styles", action="store_true", help="list the styles")
     ap.add_argument("--list", action="store_true", help="list the icons in series.json and their build status")
     ap.add_argument("--json", action="store_true", help="with --styles or --list: machine-readable JSON output")
+    ap.add_argument("--png", nargs="?", type=int, const=512, metavar="SIZE",
+                    help="also write <folder>/PNG/<Name>.png, SIZE px (default 512), for a gallery")
     a = ap.parse_args()
+    if a.png is not None and a.png < 16:
+        sys.exit("--png: give a size of 16 px or more")
     root = paths.set_root(paths.resolve_root(a.root, a.scope))
     import themes
     STYLES.update(themes.make(globals(), root))
@@ -1520,11 +1553,11 @@ def main() -> None:
             mapped = imports.get(style, {}).get("icons", {})
             for name in names:
                 if name in mapped:      # the picture of a third-party theme, converted (theme_import.py)
-                    import_icon(root, name, style, imports[style], sizes, root / style)
+                    import_icon(root, name, style, imports[style], sizes, root / style, a.png)
                 else:
                     draw_jobs.append((name, style, series["icons"][name], root / style, style == main_style))
         if draw_jobs:
-            build_icons(root, draw_jobs, sizes, force=a.force)
+            build_icons(root, draw_jobs, sizes, force=a.force, png=a.png)
         return
     if a.style and a.style != series.get("style"):
         series["style"] = a.style
@@ -1532,7 +1565,8 @@ def main() -> None:
     if changed:
         save_series(root, series)
     style = series.get("style", "tinted")
-    build_icons(root, [(name, style, series["icons"][name], None, True) for name in names], sizes, force=a.force)
+    build_icons(root, [(name, style, series["icons"][name], None, True) for name in names], sizes, force=a.force,
+                png=a.png)
 
 
 if __name__ == "__main__":

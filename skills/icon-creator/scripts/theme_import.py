@@ -68,7 +68,8 @@ def picture(theme: Path, rel: str, size: int, available: list):
     raise FileNotFoundError(f"{rel}: no picture of {size} px or larger in {theme}")
 
 
-def import_icon(root: Path, name: str, style: str, spec: dict, sizes: list, out: Path) -> Path:
+def import_icon(root: Path, name: str, style: str, spec: dict, sizes: list, out: Path,
+                png: int | None = None) -> Path:
     theme = root / spec["theme"]
     rel = spec["icons"][name]
     available = theme_sizes(theme)
@@ -80,6 +81,14 @@ def import_icon(root: Path, name: str, style: str, spec: dict, sizes: list, out:
     out.mkdir(parents=True, exist_ok=True)
     ico = out / f"{name}.ico"
     write_ico(ico, images)
+    if png:   # the theme's picture of that size, else its largest one enlarged
+        try:
+            im, _ = picture(theme, rel, png, available)
+        except FileNotFoundError:
+            im, _ = picture(theme, rel, max(available), available)
+            im = im.resize((png, png), Image.LANCZOS)
+        (out / "PNG").mkdir(exist_ok=True)
+        im.save(out / "PNG" / f"{name}.png", optimize=True)
     note = f"; reduced: {', '.join(made)}" if made else ""
     print(f"{ico}  ({ico.stat().st_size // 1024} KB, from {style} theme picture {rel}{note})")
     return ico

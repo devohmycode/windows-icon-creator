@@ -5,6 +5,9 @@ Usage (emblem_3d.py builds the job list and starts Blender):
 
 Each job: {"shape": svg, "details": svg or null, "out": png, "size": px,
            "shape_mat": spec, "details_mat": spec, "accent": "#RRGGBB"}
+Optional: "details_mode": "cut" (the details left transparent, holes through the body);
+"view": "iso" (render_iso: the emblem standing on a plinth, "plinth_mat", seen in
+three-quarter view).
 A material spec is "plastic" (white), "accent" (glossy plastic in the job's accent), "metal",
 "glass" or "#RRGGBB" (plastic of that color). The silhouette is extruded with a rounded bevel; the
 details are thin raised inlays on its top face. Seen from the front (orthographic), a large soft
@@ -30,6 +33,12 @@ def rgb(hexcolor):
 def material(spec, accent):
     mat = bpy.data.materials.new(spec)
     mat.use_nodes = True
+    if spec == "holdout":
+        nodes = mat.node_tree.nodes
+        nodes.remove(nodes["Principled BSDF"])
+        hold = nodes.new("ShaderNodeHoldout")
+        mat.node_tree.links.new(hold.outputs[0], nodes["Material Output"].inputs["Surface"])
+        return mat
     bsdf = mat.node_tree.nodes["Principled BSDF"]
     inputs = bsdf.inputs
 
@@ -126,7 +135,10 @@ def render(job):
     if details:
         inlay = to_mesh(details, 0.022 / k, 0.012 / k)
         inlay.location.z = E + 0.004              # raised on the top face
-        inlay.data.materials.append(material(job.get("details_mat", "accent"), job["accent"]))
+        # "cut": a holdout material leaves the inlays transparent, holes through the body as the
+        # flat emblems knock their details out (a boolean cut broke on overlapping details)
+        spec = "holdout" if job.get("details_mode") == "cut" else job.get("details_mat", "accent")
+        inlay.data.materials.append(material(spec, job["accent"]))
     stage(scene)
     scene.render.film_transparent = True
     scene.render.resolution_x = scene.render.resolution_y = job.get("size", 512)
@@ -135,6 +147,82 @@ def render(job):
     scene.render.filepath = job["out"]
     bpy.ops.render.render(write_still=True)
 
+
+def render_iso(job):
+    """The emblem as a small object seen in three-quarter view: standing upright on a rounded
+    plinth, a thicker extrusion, the camera above and to the left; the object fills the frame."""
+    import math
+    clear()
+    scene = bpy.context.scene
+    shape = import_svg(job["shape"])
+    details = import_svg(job["details"]) if job.get("details") else []
+    if not shape:
+        raise ValueError("no shape")
+    lo, hi = bounds(shape)
+    center, scale = (lo + hi) / 2, 2.0 / max(hi.x - lo.x, hi.y - lo.y)
+    height = (hi.y - lo.y) * scale
+    for o in shape + details:
+        o.location = (o.location - center) * scale
+        o.scale = o.scale * scale
+    k = shape[0].scale.x
+    depth, bevel = 0.20, 0.06
+    body = to_mesh(shape, (depth - bevel) / k, bevel / k)
+    body.data.materials.append(material(job.get("shape_mat", "accent"), job["accent"]))
+    parts = [body]
+    if details:
+        inlay = to_mesh(details, 0.03 / k, 0.015 / k)
+        inlay.location.z = depth + 0.006      # on the front face once the emblem stands
+        inlay.data.materials.append(material(job.get("details_mat", "plastic"), job["accent"]))
+        parts.append(inlay)
+    for o in parts:   # stand the emblem up: its face turns towards -Y, its foot on the plinth
+        o.location = mathutils.Matrix.Rotation(math.pi / 2, 4, "X") @ o.location
+        o.rotation_euler.x = math.pi / 2
+        o.location.z += height / 2 + 0.02
+    bpy.context.view_layer.update()
+    bpy.ops.mesh.primitive_cube_add(size=1, location=(0, 0, -0.17))
+    plinth = bpy.context.view_layer.objects.active
+    plinth.scale = (2.5, 1.25, 0.34)
+    bpy.ops.object.transform_apply(location=False, rotation=False, scale=True)
+    bev = plinth.modifiers.new("bevel", "BEVEL")
+    bev.width, bev.segments = 0.09, 5
+    bpy.ops.object.modifier_apply(modifier="bevel")
+    bpy.ops.object.shade_smooth()
+    plinth.data.materials.append(material(job.get("plinth_mat", "#3A3F4A"), job["accent"]))
+    parts.append(plinth)
+
+    world = bpy.data.worlds.new("world")
+    scene.world = world
+    world.use_nodes = True
+    bg = world.node_tree.nodes["Background"]
+    bg.inputs["Color"].default_value, bg.inputs["Strength"].default_value = (0.78, 0.80, 0.84, 1), 0.6
+    az, el = math.radians(28), math.radians(24)
+    target = mathutils.Vector((0, 0, height / 2 - 0.1))
+    eye = target + 12 * mathutils.Vector((-math.sin(az) * math.cos(el), -math.cos(az) * math.cos(el), math.sin(el)))
+    cam = bpy.data.objects.new("cam", bpy.data.cameras.new("cam"))
+    cam.data.type, cam.location = "ORTHO", eye
+    cam.rotation_euler = (target - eye).to_track_quat("-Z", "Y").to_euler()
+    scene.collection.objects.link(cam)
+    scene.camera = cam
+    for name, loc, energy, size in (("key", (-4.0, -5.0, 6.0), 650, 4.0), ("fill", (5.0, -3.0, 2.0), 140, 3.0),
+                                    ("rim", (2.0, 5.0, 4.0), 260, 3.0)):
+        light = bpy.data.objects.new(name, bpy.data.lights.new(name, "AREA"))
+        light.data.energy, light.data.size, light.location = energy, size, loc
+        light.rotation_euler = (target - mathutils.Vector(loc)).to_track_quat("-Z", "Y").to_euler()
+        scene.collection.objects.link(light)
+    bpy.context.view_layer.update()
+    inv = cam.matrix_world.inverted()
+    pts = [inv @ (o.matrix_world @ v.co) for o in parts for v in o.data.vertices]
+    x0, x1 = min(p.x for p in pts), max(p.x for p in pts)
+    y0, y1 = min(p.y for p in pts), max(p.y for p in pts)
+    side = max(x1 - x0, y1 - y0) * 1.02
+    cam.data.ortho_scale = side
+    cam.data.shift_x, cam.data.shift_y = (x0 + x1) / 2 / side, (y0 + y1) / 2 / side
+    scene.render.film_transparent = True
+    scene.render.resolution_x = scene.render.resolution_y = job.get("size", 512)
+    scene.render.image_settings.file_format, scene.render.image_settings.color_mode = "PNG", "RGBA"
+    scene.view_settings.view_transform = "Standard"
+    scene.render.filepath = job["out"]
+    bpy.ops.render.render(write_still=True)
 
 def main():
     jobs = json.load(open(sys.argv[sys.argv.index("--") + 1], encoding="utf-8"))
@@ -150,7 +238,7 @@ def main():
             continue
     for job in jobs:
         try:
-            render(job)
+            (render_iso if job.get("view") == "iso" else render)(job)
             print("DONE", job["out"], flush=True)
         except Exception as e:      # one failing emblem must not stop the batch
             print("FAILED", job["out"], repr(e), flush=True)
