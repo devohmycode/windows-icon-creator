@@ -8,8 +8,10 @@
       file (localized names of special folders, etc.) and recording the previous icon;
     - saves desktop.ini as Unicode, hidden and system;
     - marks the folder as a system folder (PathMakeSystemFolder) so that File Explorer reads desktop.ini;
-    - removes the "downloaded from the Internet" mark from desktop.ini and the icon (Unblock-File):
-      since the June 2026 security update, Windows ignores a desktop.ini it does not trust;
+    - leaves the "downloaded from the Internet" mark (Mark-of-the-Web) alone: since the June 2026
+      security update Windows ignores a desktop.ini it does not trust, so when the icon or an existing
+      desktop.ini carries the mark the script stops and says so; -Unblock removes the mark from those
+      two files only, once the user has checked where they come from;
     - notifies File Explorer so that it redraws the folder.
     -Remove restores the previous icon (or the standard one) and undoes what the script added.
 
@@ -22,6 +24,9 @@
     path: the folder keeps its icon when it is moved or copied to another drive.
 .PARAMETER Remove
     Removes the icon set by this script.
+.PARAMETER Unblock
+    Removes the "downloaded from the Internet" mark from the icon and desktop.ini when they carry it.
+    Without it, a marked file stops the script. Use it only for files the user trusts.
 
 .EXAMPLE
     .\apply_folder_icon.ps1 -Folder D:\Projects -Icon C:\Icons\Projects.ico
@@ -32,7 +37,8 @@ param(
     [Parameter(Mandatory)] [string]$Folder,
     [string]$Icon,
     [switch]$Copy,
-    [switch]$Remove
+    [switch]$Remove,
+    [switch]$Unblock
 )
 $ErrorActionPreference = 'Stop'
 
@@ -83,11 +89,26 @@ function Remove-Keys($lines, $start, $end, $names) {
     }
 }
 
+function Test-Marked([string]$path) {
+    # the Zone.Identifier stream is the "downloaded from the Internet" mark
+    return [bool](Get-Item -LiteralPath $path -Stream 'Zone.Identifier' -Force -ErrorAction SilentlyContinue)
+}
+
+function Confirm-Unmarked([string]$path, [string]$what) {
+    if (-not (Test-Path -LiteralPath $path) -or -not (Test-Marked $path)) { return }
+    if (-not $Unblock) {
+        throw ("$what is marked as downloaded from the Internet ($path): Windows ignores a folder icon " +
+               "set through such a file. Nothing changed. Check that it comes from a source you trust, " +
+               "then run again with -Unblock to remove the mark from it.")
+    }
+    Unblock-File -LiteralPath $path
+    Write-Output "Removed the downloaded-from-the-Internet mark from $path (-Unblock)."
+}
+
 function Save-IniLines($lines) {
     if (Test-Path -LiteralPath $ini) { (Get-Item -LiteralPath $ini -Force).Attributes = 'Normal' }
     [IO.File]::WriteAllLines($ini, [string[]]$lines, [Text.UnicodeEncoding]::new($false, $true))
     (Get-Item -LiteralPath $ini -Force).Attributes = 'Hidden, System, Archive'
-    Unblock-File -LiteralPath $ini
 }
 
 function Update-Explorer {
@@ -127,7 +148,8 @@ if ($Remove) {
 if (-not $Icon) { throw "Give -Icon (or -Remove)." }
 if (-not (Test-Path -LiteralPath $Icon -PathType Leaf)) { throw "Icon not found: $Icon" }
 $Icon = (Resolve-Path -LiteralPath $Icon).ProviderPath
-Unblock-File -LiteralPath $Icon
+Confirm-Unmarked $Icon 'The icon'
+Confirm-Unmarked $ini 'desktop.ini'
 
 if ($Copy) {
     if ((Test-Path -LiteralPath $copied) -and -not ((Get-Item -LiteralPath $copied -Force).Attributes -band [IO.FileAttributes]::Hidden)) {

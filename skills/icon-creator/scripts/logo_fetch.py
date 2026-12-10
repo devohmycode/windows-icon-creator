@@ -438,8 +438,17 @@ def host_of(target: str) -> str:
     return host[4:] if host.startswith("www.") and host.count(".") > 1 else host
 
 
+def label(text, limit: int = 80) -> str:
+    """A title, alias or name read from a public registry or web page, made safe to print: it is
+    third-party data, shown as a label only. Control and format characters go (no terminal escapes,
+    no hidden text), whitespace is folded, and the length is capped."""
+    s = "".join(ch if ch.isprintable() else " " for ch in str(text or ""))
+    s = " ".join(s.split())
+    return s if len(s) <= limit else s[:limit - 1] + "…"
+
+
 def hit(c: dict, ident: str, title: str, s: int, license_: str, mono: bool, **extra) -> dict:
-    return {"ref": f"{c['name']}:{ident}", "connector": c["name"], "id": ident, "title": title, "score": s,
+    return {"ref": f"{c['name']}:{ident}", "connector": c["name"], "id": ident, "title": label(title), "score": s,
             "license": license_, "mono": mono, **extra}
 
 
@@ -687,7 +696,7 @@ def resolve(c: dict, ident: str, refresh: bool = False) -> dict:
                                  + (" Closest: " + ", ".join(f"{c['name']}:{k}" for k in close) if close else ""))
         p = items[ident]["p"]
         return {"id": ident, "url": f"{data['base']}/{urllib.parse.quote(p)}", "ext": p.rsplit(".", 1)[1].lower(),
-                "title": items[ident].get("t", ident), "license": c["license"],
+                "title": label(items[ident].get("t", ident)), "license": c["license"],
                 "license_url": fill(c.get("license_url", ""), data), "version": data.get("version"),
                 "commit": data.get("commit"), "branch": data.get("ref") if c["type"] == "jsdelivr-gh" else None,
                 "mono": bool(c.get("mono"))}
@@ -701,9 +710,9 @@ def resolve(c: dict, ident: str, refresh: bool = False) -> dict:
             raise FetchError(f"iconify:{ident} not found (search it: logo_fetch.py search {name} --connector iconify)")
         lic = coll.get("license", {})
         return {"id": ident, "url": f"{ICONIFY_API}/{prefix}/{name}.svg?height=none", "ext": "svg",
-                "title": f"{name} ({coll.get('name', prefix)})", "collection": coll.get("name", prefix),
+                "title": label(f"{name} ({coll.get('name', prefix)})"), "collection": label(coll.get("name", prefix)),
                 "license": lic.get("spdx") or lic.get("title") or "NOASSERTION", "license_url": lic.get("url", ""),
-                "author": coll.get("author", {}).get("name"), "author_url": coll.get("author", {}).get("url"),
+                "author": label(coll.get("author", {}).get("name")) or None, "author_url": coll.get("author", {}).get("url"),
                 "version": coll.get("version"), "commit": None,
                 "branch": None, "mono": not coll.get("palette", False)}
     target, _, pick = ident.partition("@")

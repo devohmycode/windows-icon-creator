@@ -34,7 +34,9 @@ Since the security updates of June 9, 2026, Windows **ignores a `desktop.ini` wh
 cannot establish as trusted**: file marked "downloaded from the Internet" (Mark-of-the-Web),
 copied from some WebDAV/HTTP locations, or located on a network path outside the intranet. A
 `desktop.ini` created locally works.
-- The script removes the mark (`Unblock-File`) from `desktop.ini` and from the icon.
+- The script never removes the mark on its own: when the icon or an existing `desktop.ini` carries
+  it, it stops and says so. With `-Unblock` (once the user has checked where the file comes from)
+  it removes the mark from those two files only (`Unblock-File`). Icons built locally carry no mark.
 - For a folder on a network share: add the source to the trusted sites, or the policy "Allow the
   use of remote paths in file shortcut icons" (less safe).
 
@@ -73,7 +75,8 @@ registry: only on the user's request.
 - **A drive**, for every account: `HKLM\SOFTWARE\Microsoft\Windows\CurrentVersion\Explorer\DriveIcons\<letter>\DefaultIcon`,
   default value = full path of the .ico (documented by Microsoft; administrator rights, every
   account); deleting the letter's key undoes it. A removable drive whose letter changes can carry
-  an `autorun.inf` with `icon=` at its root instead. Only on the user's request.
+  an `autorun.inf` with `icon=` at its root instead. The scripts never write it: on the user's
+  request, give them the steps and let them make the change themselves.
 - **Recycle bin, This PC, Network, the user's folder on the desktop**: Settings > Personalization >
   Themes > Desktop icon settings, "Change Icon" (the recycle bin has an empty and a full icon).
 

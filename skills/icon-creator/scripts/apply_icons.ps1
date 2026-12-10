@@ -54,6 +54,9 @@
     main style of series.json. The root of the icons folder is the fallback.
 .PARAMETER Copy
     folder only: copies the icon into the folder (see apply_folder_icon.ps1).
+.PARAMETER Unblock
+    folder only: lets apply_folder_icon.ps1 remove the "downloaded from the Internet" mark from the
+    icon and desktop.ini (without it, a marked file stops the folder's apply). Only for trusted files.
 .PARAMETER Force
     filetype only: replaces the icon of a type that draws each file's own icon (.exe, .lnk...).
 .PARAMETER Desktop
@@ -93,6 +96,7 @@ param(
     [string]$IconsDir,
     [string]$Style,
     [switch]$Copy,
+    [switch]$Unblock,
     [switch]$All,
     [switch]$Force,
     [switch]$Desktop,
@@ -581,6 +585,9 @@ function Get-Plan([string]$kind, [string]$t, [string]$iconPath, [bool]$copy, [bo
     $changes = switch ($kind) {
         'folder' {
             $p = Resolve-FolderTarget $id
+            if (-not $Unblock -and (Get-Item -LiteralPath $iconPath -Stream 'Zone.Identifier' -Force -ErrorAction SilentlyContinue)) {
+                $notes.Add(@{ code = 'marked'; text = 'The icon is marked as downloaded from the Internet: Windows ignores a folder icon set through it, so apply stops. Check its source, then add -Unblock to remove the mark.' })
+            }
             @{ type = 'folder'; path = $p; data = $(if ($copy) { 'folder-icon.ico,0' } else { $data }); copy = $copy; iconPath = $iconPath }
         }
         'program' {
@@ -716,7 +723,7 @@ function Write-Change($c) {
             $l.Save()
         }
         'folder' {
-            $a = @{ Folder = $c.path; Icon = $c.iconPath }; if ($c.copy) { $a.Copy = $true }
+            $a = @{ Folder = $c.path; Icon = $c.iconPath }; if ($c.copy) { $a.Copy = $true }; if ($Unblock) { $a.Unblock = $true }
             $null = & $FolderScript @a
         }
     }
@@ -1273,7 +1280,7 @@ function Set-Request($req) {
     if ($req.action -notin 'apply', 'remove', 'status', 'reapply', 'targets', 'inventory', 'refresh', 'icons', 'styles') { throw "Unknown action '$($req.action)'." }
     if ($req.kind -and $req.kind -notin $Kinds) { throw "Unknown kind '$($req.kind)': $($Kinds -join ', ')." }
     $script:Action = $req.action; $script:Kind = $req.kind; $script:Target = $req.target; $script:Icon = $req.icon
-    $script:Style = $req.style; $script:Copy = [bool]$req.copy; $script:All = [bool]$req.all
+    $script:Style = $req.style; $script:Copy = [bool]$req.copy; $script:Unblock = [bool]$req.unblock; $script:All = [bool]$req.all
     $script:Force = [bool]$req.force; $script:WhatIf = [bool]$req.whatIf
     $script:Desktop = [bool]$req.desktop; $script:Out = $req.out; $script:RestartExplorer = [bool]$req.restartExplorer
     $script:Batch = $null; $script:BatchItems = $req.items
@@ -1286,7 +1293,7 @@ function Set-Request($req) {
 
 if ($Action -eq 'serve') {
     # The parameters change with each request: their declared types and value sets would refuse $null.
-    foreach ($n in 'Action', 'Kind', 'Target', 'Icon', 'Style', 'Copy', 'All', 'Force', 'Desktop', 'Out', 'RestartExplorer', 'WhatIf', 'Batch') {
+    foreach ($n in 'Action', 'Kind', 'Target', 'Icon', 'Style', 'Copy', 'Unblock', 'All', 'Force', 'Desktop', 'Out', 'RestartExplorer', 'WhatIf', 'Batch') {
         (Get-Variable -Name $n -Scope Script).Attributes.Clear()
     }
     [Console]::InputEncoding = [Text.UTF8Encoding]::new($false)
