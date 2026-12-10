@@ -107,7 +107,7 @@ and `ico_tool.py board` use, instead of a guessed wallpaper.
 ```
 <skills folder>/icon-creator/
 ├── scripts/     folder_icons.py, engine.py, styles_material.py, styles_captiva.py,
-│                styles_squircle.py, styles_craft.py, styles_round.py, styles_advanced.py, themes.py, theme_from_source.py, theme_import.py,
+│                styles_squircle.py, styles_craft.py, styles_round.py, styles_advanced.py, styles_graphic.py, themes.py, theme_from_source.py, theme_import.py,
 │                theme_tile.py, theme_plate.py, style_clone.py, clone_measure.py, emblem_3d.py,
 │                logo_fetch.py, import_glyph.py, mono_logo.py,
 │                legibility.py, ico_tool.py, prototype.py, environment.py, paths.py,
@@ -136,7 +136,7 @@ python $S/folder_icons.py Text --emblem text --color "#3E63DD" --shape file
 It shows the whole method: a master on a grid of cells (`master.svg`, 8 × 7 cells), an exact
 16 px pattern drafted by `--sketch`, 20 and 24 px patterns retouched by hand (one line more
 each), overrides from 32 to 256 px written by `--override text all`.
-`assets/previews/styles-text.png` shows it in every style. Open these files before making a new
+`assets/previews/styles-text.png` shows it in seventeen of the styles. Open these files before making a new
 emblem.
 
 `series.json`:
