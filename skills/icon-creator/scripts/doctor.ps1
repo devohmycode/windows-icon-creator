@@ -16,9 +16,10 @@
     any step that only the user can do ("manual"). Nothing is installed without -Install.
 
     Components: python (3.10+, through the py launcher or python.exe), python-alias (the Microsoft
-    Store stub that shadows python.exe), pillow, vtracer, browser (Edge or Chrome, or
-    ICON_CREATOR_BROWSER), pwsh (PowerShell 7), blender (4.2+, BLENDER or the newest install),
-    winget, node (22.20+, only for npx skills add/update), execution-policy.
+    Store stub that shadows python.exe), pillow, resvg (optional fast Rust SVG renderer, resvg-py),
+    vtracer, browser (Edge or Chrome, or ICON_CREATOR_BROWSER), pwsh (PowerShell 7),
+    blender (4.2+, BLENDER or the newest install), winget, node (22.20+, only for npx skills
+    add/update), execution-policy.
 
 .PARAMETER Feature
     What the user is about to do; decides which components are required:
@@ -30,7 +31,7 @@
       wallpapers  build + pwsh
       all         every component except node
 .PARAMETER Install
-    Components to install (python, pillow, vtracer, browser, pwsh, blender, node), comma-separated,
+    Components to install (python, pillow, resvg, vtracer, browser, pwsh, blender, node), comma-separated,
     or "missing" for every required component that is not OK. Ask the user before passing it.
     Every install is per user when the installer allows it; the check runs again afterwards.
 .PARAMETER Json
@@ -70,7 +71,7 @@ $Required = @{
     wallpapers = @('python', 'pillow', 'browser', 'pwsh')
     all        = @('python', 'pillow', 'vtracer', 'browser', 'pwsh', 'blender')
 }[$Feature]
-$Installable = @('python', 'pillow', 'vtracer', 'browser', 'pwsh', 'blender', 'node')
+$Installable = @('python', 'pillow', 'resvg', 'vtracer', 'browser', 'pwsh', 'blender', 'node')
 
 function Invoke-Exe([string]$Path, [string[]]$Arguments = @(), [int]$TimeoutSec = 30) {
     # A timeout matters: a broken alias or a first-run prompt must not hang the check.
@@ -148,17 +149,19 @@ function New-Result([string]$Name, [bool]$Found, [string]$Version, [string]$Deta
 # --- probes -----------------------------------------------------------------
 
 $script:HasWinget = $false
-$script:Py = $null   # the interpreter the skill scripts should run: @{ cmd; exe; version; pillow; vtracer }
+$script:Py = $null   # the interpreter the skill scripts should run: @{ cmd; exe; version; pillow; resvg; vtracer }
 
 function Test-Python([string]$Exe, [string]$Label) {
     $code = "import sys, json, importlib.util as u; pil = u.find_spec('PIL') and __import__('PIL').__version__; " +
+            "md = __import__('importlib.metadata').metadata.version; " +
             "print(json.dumps(dict(version=sys.version.split()[0], exe=sys.executable, pillow=pil or None, " +
-            "vtracer=u.find_spec('vtracer') and __import__('importlib.metadata').metadata.version('vtracer'))))"
+            "resvg=u.find_spec('resvg_py') and md('resvg-py'), " +
+            "vtracer=u.find_spec('vtracer') and md('vtracer'))))"
     $r = Invoke-Exe $Exe @('-c', $code) 30
     if ($r.ExitCode -ne 0) { return $null }
     try { $info = $r.Output | ConvertFrom-Json } catch { return $null }
     [pscustomobject]@{ cmd = $Label; path = $Exe; exe = $info.exe; version = $info.version
-                       pillow = $info.pillow; vtracer = $info.vtracer }
+                       pillow = $info.pillow; resvg = $info.resvg; vtracer = $info.vtracer }
 }
 
 function Check-Winget {
@@ -224,8 +227,8 @@ function Check-Module([string]$Name, [string]$Package) {
     $found = $false; $ver = $null; $cmd = $null
     $manual = $null
     if ($script:Py) {
-        if ($Name -eq 'pillow') { $found = [bool]$script:Py.pillow; $ver = $script:Py.pillow }
-        else { $found = [bool]$script:Py.vtracer; $ver = $script:Py.vtracer }
+        $ver = $script:Py.$Name
+        $found = [bool]$ver
         $cmd = @($script:Py.cmd, '-m', 'pip', 'install', '--user', $Package)
     }
     else { $manual = 'Install Python first (component python).' }
@@ -375,6 +378,7 @@ function Get-Report {
     $list += Check-Winget
     $list += Check-Python
     $list += Check-Module 'pillow' 'pillow'
+    $list += Check-Module 'resvg' 'resvg-py'
     $list += Check-Module 'vtracer' 'vtracer'
     $list += Check-Browser
     $list += Check-Pwsh
@@ -414,7 +418,7 @@ if ($Install.Count) {
     if ($unknown.Count) { throw "Cannot install: $($unknown -join ', '). Installable: $($Installable -join ', ')." }
     # Python first: pip needs it, and the new interpreter must be found again before pip runs.
     foreach ($name in ($Installable | Where-Object { $names -contains $_ })) {
-        if ($name -in 'pillow', 'vtracer') { Check-Python | Out-Null }
+        if ($name -in 'pillow', 'resvg', 'vtracer') { Check-Python | Out-Null }
         $item = @(Get-Report | Where-Object name -eq $name)[0]
         if ($item.status -eq 'OK') { if (-not $Json) { Write-Output "$name is already OK." }; continue }
         if (-not $item.command) {

@@ -373,10 +373,12 @@ knowledge about drawing belongs in the references instead, in English.
   gradients in the right system; watch it in a hand-written SVG.
 - **XML comments**: two hyphens in a row are forbidden inside a comment; a `master.svg` whose
   comment quotes a command line (`--shape`) no longer parses.
-- **Rendering**: headless Edge or Chrome, temporary profile, transparent background, forced
-  sRGB. 4x supersampling avoids ghost pixels at rounded corners. Edge's launcher can return at
-  once (exit code 0) and write the screenshot a few seconds later from a background process:
-  the engine waits for the file (`_wait_for_image`), up to 60 s.
+- **Rendering**: headless Edge or Chrome (2D-packed sheets, 4x supersampling up to 64 px and 2x
+  above, temporary profile, transparent background, forced sRGB), or optional `resvg-py`
+  (`doctor.ps1 -Install resvg`, auto-used when installed; select with `--renderer auto|resvg|browser`
+  or `ICON_CREATOR_RENDERER`). Edge's launcher can return at once (exit code 0) and write the
+  screenshot a few seconds later from a background process: the engine waits for the file
+  (`_wait_for_image`), up to 60 s.
 - **Icon cache**: after applying, F5 or `ie4uinit.exe -show`; see
   `references/windows-folders.md`.
 - **desktop.ini ignored** since June 2026 when it comes from the Internet or an untrusted

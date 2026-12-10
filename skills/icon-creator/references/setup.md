@@ -20,6 +20,7 @@ required for `-Feature` is OK, 1 otherwise.
 |---|---|---|---|---|---|---|
 | Python 3.10+ (`py` or `python`) | required | required | required | | required | required |
 | Pillow | required | required | required | | required | required |
+| resvg (`resvg-py`) | optional | optional | optional | | optional | optional |
 | vtracer | | required | | | | |
 | Microsoft Edge or Google Chrome | required | required | required | | required | required |
 | PowerShell 7 (`pwsh`) | | | | required | required | required |
@@ -36,6 +37,7 @@ they are reported so that the fixes can be run.
 | `python` | runs `py` (also `%LOCALAPPDATA%\Programs\Python\Launcher\py.exe`), then `python` from PATH; version, `sys.executable` | `winget install -e --id Python.Python.3.13 --scope user`; then a new terminal |
 | `python-alias` (WARN) | `python` resolves to `%LOCALAPPDATA%\Microsoft\WindowsApps\python.exe` and does not run: the App Execution Alias that opens the Store; or `python` is not on PATH while `py` works | Use `py`, or Settings > Apps > Advanced app settings > App execution aliases: turn off "App Installer python.exe" and "python3.exe" |
 | `pillow` | `import PIL` in the interpreter above (the one `py` starts) | `py -m pip install --user pillow` |
+| `resvg` | `import resvg_py` in the same interpreter (optional fast Rust SVG renderer; `ICON_CREATOR_RENDERER=auto\|resvg\|browser`) | `py -m pip install --user resvg-py` (MIT/Apache-2.0, ~1.2 MB, prebuilt wheels) |
 | `vtracer` | `import vtracer` in the same interpreter | `py -m pip install --user vtracer` (MIT/Apache-2.0, about 1 MB, prebuilt wheels) |
 | `browser` | `ICON_CREATOR_BROWSER`, else Edge (`Program Files (x86)` then `Program Files`), else Chrome (machine, then per user), else `msedge`/`chrome` on PATH | `winget install -e --id Microsoft.Edge`; Edge ships with Windows |
 | `pwsh` | `pwsh` on PATH or `Program Files\PowerShell\7`; version asked from pwsh itself (the Store edition has no file version) | `winget install -e --id Microsoft.PowerShell`; then a new terminal |

@@ -26,15 +26,16 @@ from __future__ import annotations
 
 import argparse
 import json
+import os
 import re
 import sys
 from pathlib import Path
 
 sys.dont_write_bytecode = True  # no __pycache__ inside the skill folder
 sys.path.insert(0, str(Path(__file__).resolve().parent))
-from engine import (APP_SIZES, DARK_BG, FOLDER_SIZES, LIGHT_BG, _LIN_TABLE, _font, board_sheet, build,  # noqa: E402
-                    comparison_sheet, contrast_share, icon_sheet, inspect_ico, pixels, read_ico, render,
-                    review_sheet, verify_with_windows)
+from engine import (APP_SIZES, DARK_BG, FOLDER_SIZES, LIGHT_BG, RENDERER_ENV, RENDERERS, _LIN_TABLE, _font,  # noqa: E402
+                    board_sheet, build, comparison_sheet, contrast_share, icon_sheet, inspect_ico, pixels,
+                    read_ico, render, review_sheet, verify_with_windows)
 from PIL import Image, ImageDraw  # noqa: E402
 
 if hasattr(sys.stdout, "reconfigure"):
@@ -285,6 +286,8 @@ def cmd_overlay(a) -> None:
 
 def main() -> None:
     ap = argparse.ArgumentParser(description="Tools for .ico files")
+    ap.add_argument("--renderer", choices=RENDERERS,
+                    help="SVG renderer: auto (resvg-py when installed, else Edge/Chrome), resvg, or browser")
     sp = ap.add_subparsers(dest="command", required=True)
     p = sp.add_parser("build", help="SVG per size -> .ico + preview")
     p.add_argument("svg_dir")
@@ -334,6 +337,8 @@ def main() -> None:
     p.add_argument("--out", help="folder of the PNG (default: PNG/ next to each .ico)")
     p.set_defaults(f=cmd_png)
     a = ap.parse_args()
+    if a.renderer:
+        os.environ[RENDERER_ENV] = a.renderer
     a.f(a)
 
 
