@@ -1423,7 +1423,7 @@ def main() -> None:
     ap.add_argument("--png", nargs="?", type=int, const=512, metavar="SIZE",
                     help="also write <folder>/PNG/<Name>.png, SIZE px (default 512), for a gallery")
     ap.add_argument("--renderer", choices=RENDERERS,
-                    help="SVG renderer: auto (resvg-py when installed, else Edge/Chrome), resvg, or browser")
+                    help="SVG renderer: auto or browser (Edge/Chrome, the default), or resvg (resvg-py, on request)")
     a = ap.parse_args()
     if a.renderer:
         os.environ[RENDERER_ENV] = a.renderer

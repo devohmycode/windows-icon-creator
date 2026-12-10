@@ -126,8 +126,7 @@ class TestPackingAndSupersampling(unittest.TestCase):
 
     def test_renderer_selection(self):
         self.assertEqual(engine.renderer("browser"), "browser")
-        expected_auto = "resvg" if engine.has_resvg() else "browser"
-        self.assertEqual(engine.renderer("auto"), expected_auto)
+        self.assertEqual(engine.renderer("auto"), "browser")   # resvg only when asked
         with self.assertRaises(ValueError):
             engine.renderer("invalid-backend")
 

@@ -16,7 +16,7 @@
     any step that only the user can do ("manual"). Nothing is installed without -Install.
 
     Components: python (3.10+, through the py launcher or python.exe), python-alias (the Microsoft
-    Store stub that shadows python.exe), pillow, resvg (optional fast Rust SVG renderer, resvg-py),
+    Store stub that shadows python.exe), pillow, resvg (optional Rust SVG renderer, resvg-py, used only on request),
     vtracer, browser (Edge or Chrome, or ICON_CREATOR_BROWSER), pwsh (PowerShell 7),
     blender (4.2+, BLENDER or the newest install), winget, node (22.20+, only for npx skills
     add/update), execution-policy.

@@ -287,7 +287,7 @@ def cmd_overlay(a) -> None:
 def main() -> None:
     ap = argparse.ArgumentParser(description="Tools for .ico files")
     ap.add_argument("--renderer", choices=RENDERERS,
-                    help="SVG renderer: auto (resvg-py when installed, else Edge/Chrome), resvg, or browser")
+                    help="SVG renderer: auto or browser (Edge/Chrome, the default), or resvg (resvg-py, on request)")
     sp = ap.add_subparsers(dest="command", required=True)
     p = sp.add_parser("build", help="SVG per size -> .ico + preview")
     p.add_argument("svg_dir")

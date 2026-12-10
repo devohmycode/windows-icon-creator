@@ -185,7 +185,9 @@ def has_resvg() -> bool:
 
 
 def renderer(mode: str | None = None) -> str:
-    """Resolves the SVG rendering backend: 'resvg' or 'browser'."""
+    """Resolves the SVG rendering backend: 'resvg' or 'browser'. 'auto' is the browser: resvg
+    renders some styles differently (generated textures, a file's folded corner in synthwave)
+    and was slower than a warm browser on this skill's icons, so it is used only when asked."""
     choice = (mode or os.environ.get(RENDERER_ENV) or "auto").strip().lower()
     if choice not in RENDERERS:
         raise ValueError(f"Unknown renderer {choice!r} (expected one of {', '.join(RENDERERS)})")
@@ -197,7 +199,7 @@ def renderer(mode: str | None = None) -> str:
         return "resvg"
     if choice == "browser":
         return "browser"
-    return "resvg" if has_resvg() else "browser"
+    return "browser"
 
 
 def _render_resvg(items: list, supersample: int | None = None) -> dict:
@@ -233,7 +235,7 @@ def render(items: list, supersample: int | None = None, backend: str | None = No
     items: list of (key, size, svg), svg being SVG text or a file path.
     supersample: fixed factor, or None for the backend default (4x up to 64 px and 2x above
                  for browser; 1x analytical anti-aliasing for resvg).
-    backend: 'auto' (default, uses resvg-py when installed else browser), 'resvg', or 'browser'.
+    backend: 'auto' (default: the browser), 'resvg' (resvg-py, when asked), or 'browser'.
     Returns {key: RGBA image}.
     """
     if not items:
