@@ -1079,6 +1079,9 @@ STYLES.update(styles_round.make(globals()))
 # carbon, glitch, synthwave, sketch, guilloche, pcb): transparency, generated textures
 import styles_advanced  # noqa: E402
 STYLES.update(styles_advanced.make(globals()))
+# graphic styles (artdeco, graffiti, longshadow, linocut, ukiyo, stamp): looks of posters and prints
+import styles_graphic  # noqa: E402
+STYLES.update(styles_graphic.make(globals()))
 
 
 def icon_svg(n: int, style: str, color: str, emb: Emblem, shape: str = "folder", name: str = "") -> str:

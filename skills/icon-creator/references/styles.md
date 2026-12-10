@@ -11,8 +11,11 @@
 ## 1. Available styles
 
 Preview of seventeen of the styles on the example icon, the "Text" file: `assets/previews/styles-text.png`.
-For a given icon: `python <skill>/scripts/folder_icons.py <Name> --compare`. The table describes
-the folder; every style draws the other shapes (tile, file, drive) with the same materials.
+For a given icon: `python <skill>/scripts/folder_icons.py <Name> --compare`. No style draws a
+folder shape any more: an icon for a folder is drawn as a tile (`icon_svg`), and the preview shows
+the file. The first rows of the table were written for the folder: read their "folder" as the shape
+that carries the emblem (tile, file or drive), its "back" as the band left visible at the top of
+that shape and its "front" as the face.
 
 | Style | What defines it | Small sizes | Light / dark |
 |---|---|---|---|
@@ -68,9 +71,22 @@ the folder; every style draws the other shapes (tile, file, drive) with the same
 | `sketch` | **Pencil sketch** on paper: the emblem's outline drawn twice with a slightly trembling line, hatched in pencil over a light wash of the color laid a little off | Paper tile, emblem in the color | Good on dark, fair on beige |
 | `guilloche` | **Banknote**: tinted security paper with guilloche rosettes in the color, a double frame, the emblem engraved in line hatching inside a solid outline | Tinted tile, solid emblem | Good on both; busy at 48 px |
 | `pcb` | **Printed circuit board**: solder mask in a deep tone of the color, a few traces ending in pads and vias, the emblem as a gold (ENIG) copper pour framed by a white silkscreen line, a green LED on drives | Mask tile, gold emblem | Excellent on both |
+| `artdeco` | **Art deco lacquer** (`styles_graphic.py`): a tile in a night tone of the color with tighter corners (13 % of its side), a sunburst fanning out from its base (16 rays, gold hairlines between them from 64 px), a gold frame doubled by a hairline from 48 px, a gold lozenge in the middle of each side from 64 px, the emblem in bevelled gold on a dark seat | Night tile, flat gold emblem, 1 px gold border | Good on beige and dark: the gold frame outlines it |
+| `graffiti` | **Stencil on a brick wall**: a dark wall (courses of bricks from 48 px, stains, grain), the emblem sprayed in a bright paint of the color over a white first coat set a little off, a speckled mist of overspray around it, two to four runs of paint below it (the emblem's alpha swept downwards and kept in thin columns), slightly ragged edges | Dark tile, emblem in the paint color | Good on beige and dark; the runs blur the emblem's lower edge at 32 to 48 px |
+| `longshadow` | **Flat design with a long shadow**: a flat tile of the color, the white emblem casting a shadow at 45° down to the tile's edge (the emblem's alpha swept along the diagonal by doubling offsets), fading with distance from 32 px | The same on whole pixels (the shadow moves by 1 px steps) | Good on beige and dark |
+| `linocut` | **Linocut print**: cream paper, a block inked in the color inside a paper margin, the emblem printed in black inside a halo carved out around it, gouge marks radiating from the halo, a carved line inside the emblem's top-left edge, ragged edges, specks where the ink did not take from 48 px | Tile of the color, black emblem ringed by 1 px of paper | Good on beige and dark: black, paper and color hold everywhere |
+| `ukiyo` | **Japanese woodblock print**: cream paper, a sky graded in the color from the top, a vermilion sun behind the emblem, rows of overlapping waves in a deep tone of the color across the bottom, the emblem in dark ink ringed with paper, from 64 px a small red seal at the top left and a paper grain | Paper tile, ink emblem, a band of the color at the bottom, the seal as a red square (the sun would dim the emblem) | Good on beige and dark |
+| `stamp` | **Postage stamp**: cream paper with perforated edges (11 holes a side, 7 below 64 px; nearly square corners), a panel printed in the color with fine engraved lines from 64 px and a paper hairline frame, the emblem left in paper on a seat of the color, from 64 px a postmark (two rings, four wavy lines) across the top left | Paper tile, panel of the color, paper emblem, no perforation | Good on beige and dark; the only style whose outline is not the rounded tile |
 | `coinaccent` | **coin in the Windows accent color** (chroma ×1.6 of the accent): rebuilt with `accent` by `accent_sync.py` when the accent changes, not by a series build | As `coin` | Depends on the accent |
 
-Also registered: the craft styles of
+Also registered: six styles of `folder_icons.py` proposed for a light warm wallpaper and the dark
+Explorer, which a series build does not produce unless they are listed in its `styles` (`ink`: one near-black
+shape for the whole series, the emblem knocked out in cream, the category color as a rule above it;
+`ruled`: cream paper outlined in dark ink, the color as a band across the face, ink emblem;
+`imprint`: a rubber stamp, the emblem printed in the color on cream paper with a lighter second
+pass shifted down and right; `inlay`: charcoal stone, the emblem in the color inside a light rim;
+`foil`: a near-black plate over the color, the emblem cut out of the plate; `slab`: the color held
+dark, its right side cut away as the slab's thickness), the craft styles of
 `styles_craft.py` (`ceramic`, `terminal`, `terminalamber`, `wood`, `leather`, `blueprint`; `glyphonly`,
 the emblem alone without a tile, its small sizes drawn from a larger size's drawing, `DRAWING_SIZE`;
 `isometric`, a Blender object standing on a plinth in three-quarter view, `emblem_3d.py render
@@ -135,12 +151,14 @@ The styles set the lightness of each part themselves (in OKLCH): the icon color 
 the hue and saturation. A very light or very dark color is brought back to the style's
 lightness; a yellow becomes mustard in `tinted`, which keeps it legible on light backgrounds.
 
-**Shapes.** Besides the folder, every style draws a `tile` (application, shortcut or system
-object: a rounded square of about 90 % of the cell, as heavy as the folder), a `file` (an upright
-sheet, top-right corner folded) and a `drive` (a flat box as wide as the folder and about 62 % of
-the cell high, a small light at its bottom right). They take the style's materials: its back, of
-which a band stays visible at the top (it is what shows on a dark background in `obsidian`, like
-the folder's tab), its front as the face, highlight, outline, glass; the folded corner is a
+**Shapes.** Every style draws a `tile` (a folder, an application, a shortcut or a system object:
+a rounded square of about 90 % of the cell), a `file` (an upright sheet, top-right corner folded)
+and a `drive` (a flat box about 62 % of the cell high, a small light at its bottom right). The
+folder shape is still in the code (`folder_layers`, `GEOMETRY`), but `icon_svg` turns the shape
+"folder" into "tile" before any style draws. The styles of `folder_icons.py` and
+`styles_material.py` give these shapes their materials: the back, of
+which a band stays visible at the top (it is what shows on a dark background in `obsidian`),
+the front as the face, highlight, outline, glass; the folded corner is a
 lighter back, the light takes the emblem's color (with a halo in `obsidian` and `neon`). Set with
 `--shape`, kept in `series.json`. Geometry: `TILE_GEOMETRY`, `FILE_GEOMETRY`, `DRIVE_GEOMETRY` in
 `scripts/folder_icons.py`; drawing: `shape_layers()`.
@@ -164,7 +182,7 @@ Do not rely on color alone to convey meaning: the emblem must be enough (color b
 The quickest way is a declarative theme (`theme.json`, no code), made from scratch or measured on
 an image or a folder of icons: `references/themes.md`. A style that needs drawing code lives in
 `scripts/folder_icons.py` or in a module of its own (`styles_material.py`, `styles_captiva.py`,
-`styles_squircle.py`):
+`styles_squircle.py`, `styles_craft.py`, `styles_round.py`, `styles_advanced.py`, `styles_graphic.py`):
 1. Write `style_<name>(n, color, drawing, ident, shape="folder") -> (defs, body)`. In a module of
    its own, put it inside `make(ns)`, which takes the helpers below from `ns` (folder_icons'
    namespace: the module imports nothing from folder_icons, so there is no circular import) and
