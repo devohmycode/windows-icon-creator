@@ -124,6 +124,23 @@ class TestPackingAndSupersampling(unittest.TestCase):
                 overlaps = not (ax1 <= bx0 or bx1 <= ax0 or ay1 <= by0 or by1 <= ay0)
                 self.assertFalse(overlaps, "packed SVG rectangles overlap")
 
+    def test_renderer_selection(self):
+        self.assertEqual(engine.renderer("browser"), "browser")
+        expected_auto = "resvg" if engine.has_resvg() else "browser"
+        self.assertEqual(engine.renderer("auto"), expected_auto)
+        with self.assertRaises(ValueError):
+            engine.renderer("invalid-backend")
+
+    @unittest.skipUnless(engine.has_resvg(), "resvg-py not installed")
+    def test_resvg_renders_exact_size_and_alpha(self):
+        svg = '<svg xmlns="http://www.w3.org/2000/svg" width="32" height="32" viewBox="0 0 32 32">' \
+              '<rect x="4" y="4" width="24" height="24" rx="4" fill="#3E63DD"/></svg>'
+        out = engine.render([("a", 32, svg), ("b", 48, svg)], backend="resvg")
+        self.assertEqual(out["a"].size, (32, 32))
+        self.assertEqual(out["b"].size, (48, 48))
+        self.assertEqual(out["a"].getpixel((0, 0))[3], 0)
+        self.assertEqual(out["a"].getpixel((16, 16)), (62, 99, 221, 255))
+
 
 if __name__ == "__main__":
     unittest.main()

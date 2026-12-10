@@ -35,6 +35,7 @@ import copy
 import hashlib
 import json
 import math
+import os
 import re
 import shutil
 import sys
@@ -45,8 +46,8 @@ from pathlib import Path
 sys.dont_write_bytecode = True  # no __pycache__ inside the skill folder
 sys.path.insert(0, str(Path(__file__).resolve().parent))
 import paths  # noqa: E402
-from engine import (FOLDER_SIZES, build, comparison_sheet, from_oklch, hex_rgb, icon_sheet, mix, num, oklch,  # noqa: E402
-                    png_supersample, render, source_for, tight_box, tone, write_ico)
+from engine import (FOLDER_SIZES, RENDERER_ENV, RENDERERS, build, comparison_sheet, from_oklch, hex_rgb, icon_sheet,  # noqa: E402
+                    mix, num, oklch, png_supersample, render, renderer, source_for, tight_box, tone, write_ico)
 
 if hasattr(sys.stdout, "reconfigure"):
     sys.stdout.reconfigure(encoding="utf-8", errors="replace")
@@ -1140,7 +1141,7 @@ def _save_build_cache(root: Path, cache: dict) -> None:
 
 def _build_fingerprint(sizes, svg_texts: dict[int, str], preview: bool) -> str:
     h = hashlib.sha256()
-    h.update(json.dumps({"sizes": list(sizes), "preview": preview}).encode("utf-8"))
+    h.update(json.dumps({"sizes": list(sizes), "preview": preview, "renderer": renderer()}).encode("utf-8"))
     for n in sorted(svg_texts):
         h.update(f"\0{n}\0".encode("utf-8"))
         h.update(svg_texts[n].encode("utf-8"))
@@ -1421,7 +1422,11 @@ def main() -> None:
     ap.add_argument("--json", action="store_true", help="with --styles or --list: machine-readable JSON output")
     ap.add_argument("--png", nargs="?", type=int, const=512, metavar="SIZE",
                     help="also write <folder>/PNG/<Name>.png, SIZE px (default 512), for a gallery")
+    ap.add_argument("--renderer", choices=RENDERERS,
+                    help="SVG renderer: auto (resvg-py when installed, else Edge/Chrome), resvg, or browser")
     a = ap.parse_args()
+    if a.renderer:
+        os.environ[RENDERER_ENV] = a.renderer
     if a.png is not None and a.png < 16:
         sys.exit("--png: give a size of 16 px or more")
     root = paths.set_root(paths.resolve_root(a.root, a.scope))

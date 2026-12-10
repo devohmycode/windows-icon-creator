@@ -10,6 +10,7 @@
 """
 from __future__ import annotations
 
+import importlib.util
 import io
 import math
 import os
@@ -50,6 +51,8 @@ BROWSERS = (
     Path(os.environ.get("LOCALAPPDATA", "~")) / "Google" / "Chrome" / "Application" / "chrome.exe",
 )
 BROWSER_ENV = "ICON_CREATOR_BROWSER"
+RENDERER_ENV = "ICON_CREATOR_RENDERER"
+RENDERERS = ("auto", "resvg", "browser")
 
 
 def num(v: float) -> str:
@@ -176,15 +179,67 @@ def _wait_for_image(path: Path, seconds: float = 60, required: bool = True) -> I
             time.sleep(0.2)
 
 
-def render(items: list, supersample: int | None = None) -> dict:
+def has_resvg() -> bool:
+    """True when the optional resvg-py Rust SVG renderer is installed."""
+    return importlib.util.find_spec("resvg_py") is not None
+
+
+def renderer(mode: str | None = None) -> str:
+    """Resolves the SVG rendering backend: 'resvg' or 'browser'."""
+    choice = (mode or os.environ.get(RENDERER_ENV) or "auto").strip().lower()
+    if choice not in RENDERERS:
+        raise ValueError(f"Unknown renderer {choice!r} (expected one of {', '.join(RENDERERS)})")
+    if choice == "resvg":
+        if not has_resvg():
+            sys.exit("resvg-py is not installed. Install it with:\n"
+                     "  python -m pip install --user resvg-py\n"
+                     f"or run: pwsh -NoProfile -File \"{HERE / 'doctor.ps1'}\" -Install resvg")
+        return "resvg"
+    if choice == "browser":
+        return "browser"
+    return "resvg" if has_resvg() else "browser"
+
+
+def _render_resvg(items: list, supersample: int | None = None) -> dict:
+    """Renders SVGs in-process with resvg-py (Rust tiny-skia, analytical anti-aliasing)."""
+    import resvg_py
+
+    k = 1 if supersample is None else max(1, int(supersample))
+    prepared = [
+        (key, n, svg if str(svg).lstrip().startswith("<") else Path(svg).read_text(encoding="utf-8"))
+        for key, n, svg in items
+    ]
+
+    def one(item):
+        key, n, text = item
+        side = n * k
+        png = resvg_py.svg_to_bytes(svg_string=text, width=side, height=side, skip_system_fonts=True)
+        with Image.open(io.BytesIO(png)) as raw:
+            im = raw.convert("RGBA")
+        if k > 1:
+            im = im.convert("RGBa").reduce(k).convert("RGBA")
+        return key, im
+
+    if len(prepared) == 1:
+        key, im = one(prepared[0])
+        return {key: im}
+    with ThreadPoolExecutor(max_workers=min(4, len(prepared))) as ex:
+        return dict(ex.map(one, prepared))
+
+
+def render(items: list, supersample: int | None = None, backend: str | None = None) -> dict:
     """Renders SVGs at their exact size.
 
     items: list of (key, size, svg), svg being SVG text or a file path.
-    supersample: fixed factor, or None for adaptive (4x up to 64 px, 2x above).
-    Returns {key: RGBA image}. 2D-packed sheets (<= 4096x4096) run in parallel.
+    supersample: fixed factor, or None for the backend default (4x up to 64 px and 2x above
+                 for browser; 1x analytical anti-aliasing for resvg).
+    backend: 'auto' (default, uses resvg-py when installed else browser), 'resvg', or 'browser'.
+    Returns {key: RGBA image}.
     """
     if not items:
         return {}
+    if renderer(backend) == "resvg":
+        return _render_resvg(items, supersample)
     batches = _pack_batches(items, supersample)
     result = {}
     with tempfile.TemporaryDirectory(ignore_cleanup_errors=True) as root:
