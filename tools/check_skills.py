@@ -9,6 +9,11 @@ script and reference the file names (`scripts/...`, `references/...`, `$S/...`, 
 exists. A script of a skill kept in another repository (icon-creator, cursor-creator,
 wallpaper-creator each have their own) is checked only when that skill is found here or in
 --with <skills folder>. Exit code 1 lists what is wrong.
+
+The installed copy of each skill (<user>/.claude/skills/<name>, or the folder given with
+--installed) must hold the same files as this repository: a skill edited in place and not brought
+back here would be lost at the next install. Caches (__pycache__, .pyc) are left out. Pass
+--no-installed to skip that comparison.
 """
 import argparse
 import re
@@ -66,16 +71,51 @@ def check(skill: Path, skills: Path, extra: list) -> list[str]:
     return problems
 
 
+IGNORED = {"__pycache__"}
+
+
+def files_of(folder: Path) -> dict:
+    return {f.relative_to(folder).as_posix(): f for f in folder.rglob("*")
+            if f.is_file() and not IGNORED & set(f.parts) and f.suffix != ".pyc"}
+
+
+def same(f: Path) -> bytes:
+    """The file's bytes, line ends made equal (a checkout may turn LF into CRLF)."""
+    data = f.read_bytes()
+    return data.replace(b"\r\n", b"\n") if b"\0" not in data[:4096] else data
+
+
+def divergence(skill: Path, installed: Path) -> list[str]:
+    """Files that differ between the repository's skill and its installed copy."""
+    if not installed.is_dir():
+        return []
+    mine, theirs = files_of(skill), files_of(installed)
+    out = []
+    for rel in sorted(set(mine) | set(theirs)):
+        if rel not in theirs:
+            out.append(f"{installed}: {rel} is in the repository, not in the installed copy")
+        elif rel not in mine:
+            out.append(f"{installed}: {rel} is only in the installed copy (bring it back into {skill})")
+        elif same(mine[rel]) != same(theirs[rel]):
+            out.append(f"{installed}: {rel} differs from the repository's")
+    return out
+
+
 def main() -> int:
     ap = argparse.ArgumentParser(description=__doc__.splitlines()[0])
     ap.add_argument("--root", default=str(Path(__file__).resolve().parents[1]))
     ap.add_argument("--with", dest="extra", action="append", default=[],
                     help="a folder of installed skills that holds the skills of the other repositories")
+    ap.add_argument("--installed", help="the folder of installed skills (default: <user>/.claude/skills)")
+    ap.add_argument("--no-installed", action="store_true", help="do not compare with the installed copies")
     a = ap.parse_args()
     skills = Path(a.root).resolve() / "skills"
     extra = [Path(p).resolve() for p in a.extra]
     found = sorted(p.parent for p in skills.glob("*/SKILL.md"))
     problems = [p for s in found for p in check(s, skills, extra)]
+    if not a.no_installed:
+        base = Path(a.installed).expanduser() if a.installed else Path.home() / ".claude" / "skills"
+        problems += [p for s in found for p in divergence(s, base / s.name)]
     for p in problems:
         print(p)
     print(f"{len(found)} skill(s), {len(problems)} problem(s)")

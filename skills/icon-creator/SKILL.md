@@ -29,6 +29,13 @@ list) instead of guessing:
    style, and show a prototype before anything is applied.
 2. **A series**: several icons sharing a style, one `series.json`; same path per icon.
 3. **A new style** from a reference icon, image or URL: `references/themes.md`.
+   - **3 bis. "A style like this icon"**: when the user names a program, a shortcut or an icon
+     and speaks of style or likeness ("similar", "same style", "like Factory"), they want a new
+     style modeled on that icon and applied to the whole series, not one more icon. Before any
+     work, ask one closed question: "a new style modeled on this icon, applied to the whole
+     series, in one color for every icon as the model has?" (a reproduced style keeps the
+     model's single look unless the user asks for category colors). Then run
+     `theme_from_source.py clone` (`references/themes.md`, "Cloning a style").
 4. **Icons for what this PC shows**: inventory the programs, file types, drives and system
    objects, propose targets, apply only what the user names.
 5. **Apply** an existing icon to a target the user names (`apply_icons.ps1`, `-WhatIf` first).
@@ -101,10 +108,12 @@ and `ico_tool.py board` use, instead of a guessed wallpaper.
 <skills folder>/icon-creator/
 ├── scripts/     folder_icons.py, engine.py, styles_material.py, styles_captiva.py,
 │                styles_squircle.py, styles_craft.py, styles_round.py, styles_advanced.py, themes.py, theme_from_source.py, theme_import.py,
-│                theme_tile.py, emblem_3d.py, logo_fetch.py, import_glyph.py, mono_logo.py,
+│                theme_tile.py, theme_plate.py, style_clone.py, clone_measure.py, emblem_3d.py,
+│                logo_fetch.py, import_glyph.py, mono_logo.py,
 │                legibility.py, ico_tool.py, prototype.py, environment.py, paths.py,
-│                doctor.ps1, env_probe.ps1, apply_icons.ps1, apply_folder_icon.ps1,
+│                doctor.ps1, env_probe.ps1, extract_icon.ps1, apply_icons.ps1, apply_folder_icon.ps1,
 │                verify_windows.ps1
+├── assets/themes/  onyxdata, sapphiredata: the styles onyx and sapphire written as theme.json
 ├── connectors/  the logo sources logo_fetch.py knows (one JSON each)
 ├── references/  best-practices.md, styles.md, emblems.md, setup.md, logo-sources.md,
 │                redraw.md, themes.md, windows-folders.md, windows-targets.md
@@ -378,9 +387,14 @@ knowledge about drawing belongs in the references instead, in English.
   memory: they cannot be overwritten, only renamed, so the scripts move the old file aside
   (`<Name>.ico.old…`, deleted as soon as Explorer releases it or at the next build).
 - **Copying a reference icon**: when the user points to an existing icon or SVG as a model,
-  measure it (extract its frames, sample colors, compare silhouettes at 256 and 48 px) instead
-  of eyeballing it; the obsidian folder geometry was measured that way on a reference
-  application icon.
+  measure it instead of eyeballing it. For a whole style, `theme_from_source.py clone` does it
+  all: it extracts every size the program holds (the 48 and 32 px images are often drawn apart
+  and differ from the 256 px one: no rim, another emblem), measures each, renders the model's
+  own icon in the theme and corrects it until the thresholds are met, and writes the proof
+  `clone.png`. Show that proof before building the series; never show a reproduced style the
+  comparison has not passed without saying which indicators fail. Reproducing two styles by eye
+  once took six rounds of the user's corrections (corners, black level, rim, emblem size, orbit),
+  each of which the comparison now measures.
 
 ## References
 
@@ -388,7 +402,7 @@ knowledge about drawing belongs in the references instead, in English.
 |---|---|
 | `references/best-practices.md` | drawing or judging an icon: sizes, small sizes, colors, contrast, shadows, .ico format |
 | `references/styles.md` | choosing, comparing, tuning or adding a style; shapes; category colors; pictograms and brand logos |
-| `references/themes.md` | creating a reusable style from a reference icon, image or URL |
+| `references/themes.md` | creating a reusable style from a reference icon, image or URL; cloning the style of one application icon |
 | `references/emblems.md` | creating or retouching an emblem: format, zones per size, grid of cells, pixel drawing |
 | `references/setup.md` | a component is missing or doctor.ps1 cannot fix it: requirements per feature, manual steps |
 | `references/logo-sources.md` | finding or downloading a logo: connectors, consent flow, adding a source, licenses |

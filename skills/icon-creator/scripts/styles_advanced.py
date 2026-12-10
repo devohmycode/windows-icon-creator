@@ -1,5 +1,7 @@
 """Advanced styles: liquidglass, mica, vitrail, dotmatrix, neumorph, neumorphnight, origami, aurora,
-comic, marble, watercolor, carbon, glitch, synthwave, sketch, guilloche, pcb.
+comic, marble, watercolor, carbon, glitch, synthwave, sketch, guilloche, pcb, and onyx and sapphire
+(the looks of two application icons: a black satin tile with a silver emblem; a sapphire-blue tile
+with a frosted glass emblem and an orbit).
 Materials that rely on what the flat styles do not use: partial transparency (liquidglass, mica),
 generated textures and cells (mica's grain, vitrail's Voronoi glass, marble's veins, carbon's weave,
 watercolor's wash), a dot grid lit through the emblem (dotmatrix), double soft shadows (neumorph),
@@ -26,10 +28,10 @@ def make(ns: dict) -> dict:
     oklch, from_oklch = ns["oklch"], ns["from_oklch"]
     place = placer(ns)
 
-    def box(n, room=0.055):
+    def box(n, room=0.055, ratio=0.24):
         m = max(1, round(n * 0.0625)) if n <= 24 else n * room
         s = n - 2 * m
-        return m, m, s, s * 0.24
+        return m, m, s, s * ratio
 
     def rounded(x, y, w, h, r):
         return (f"M{num(x + r)},{num(y)} H{num(x + w - r)} Q{num(x + w)},{num(y)} {num(x + w)},{num(y + r)} "
@@ -61,11 +63,11 @@ def make(ns: dict) -> dict:
         return filtered(fid, body, f'<feDropShadow dx="{num(dx)}" dy="{num(dy)}" stdDeviation="{num(sd)}" '
                                    f'flood-color="{color}" flood-opacity="{num(opacity)}"/>', "150%")
 
-    def frame(n, i, shape, inner, flap="#FFFFFF", led="#FFFFFF", shadow=0.35, room=0.055, outer=None):
+    def frame(n, i, shape, inner, flap="#FFFFFF", led="#FFFFFF", shadow=0.35, room=0.055, outer=None, ratio=0.24):
         """The tile's content kept inside its outline (a file's with its corner cut off), the
         file's folded corner, the drive's light, and a soft shadow under the whole from 32 px.
         outer: a filter to draw the whole through instead of the shadow, (defs maker)."""
-        x, y, s, r = box(n, room)
+        x, y, s, r = box(n, room, ratio)
         defs = f'<clipPath id="avt{i}"><path d="{rounded(x, y, s, s, r)}"/></clipPath>'
         body = inner
         extra = ""
@@ -852,7 +854,117 @@ def make(ns: dict) -> dict:
                           f'fill="#F4F4F0" opacity="0.85"/>')
         fd, fb = frame(n, i, shape, inner, tone(c, L=0.55, chroma=0.8), "#7CFF6B", 0.35)
         return defs + dk + de + fe + dsil + fsil + fd, fb
+    # ── onyx ──────────────────────────────────────────────────────────────
+
+    ONYX = {"room": 0.02, "ratio": 0.27, "share": 0.65}
+
+    def style_onyx(n, c, d, i, shape="folder"):
+        """After the Factory application icon, measured on its 256 px picture: a near-black tile
+        with large rounded corners, a plain vertical gradient (#212121 at the top to #0D0D0D at the
+        bottom), from 64 px a faint hairline of light all around it, brighter along the top (none below, as in the
+        reference's own small images), no shadow outside, the
+        emblem in brushed silver (light at the top, greyer at the bottom) with a soft dark shadow.
+        One look for the whole series: the icon's color is left out, as in the reference."""
+        room, ratio = max(ONYX["room"], 1.0 / n), ONYX["ratio"]
+        x, y, s, r = box(n, room, ratio)
+        d = emblem(d, n, shape, ONYX["share"], room)
+        if n <= 24:
+            de, be = paint_mono(d, n, i, "#E4E4E4")
+            fd, fb = frame(n, i, shape, fill_rect(n, "#181818") + be, "#6A6A6A", "#E4E4E4", 0, room=room, ratio=ratio)
+            return de + fd, fb
+        defs = grad(f"avg{i}", 0, y, 0, y + s, ((0, "#212121", None), (1, "#0D0D0D", None)))
+        inner = fill_rect(n, f"url(#avg{i})")
+        x0, y0, x1, y1 = pixel_box(d)
+        defs += grad(f"avo{i}", 0, y0, 0, y1, ((0, "#F4F4F4", None), (0.55, "#D6D6D6", None), (1, "#B4B4B4", None)))
+        de, be = paint_mono(d, n, i, f"url(#avo{i})")
+        fe, be = drop(f"ave{i}", be, n, n * 0.012, n * 0.018, 0.55)
+        inner += be
+        if n >= 64:
+            e = n / 128
+            defs += grad(f"avr{i}", 0, y, 0, y + s, ((0, "#FFFFFF", 0.26), (0.05, "#FFFFFF", 0.07), (0.95, "#FFFFFF", 0.06),
+                                                     (1, "#FFFFFF", 0.10)))
+            inner += f'<path d="{rounded(x + e / 2, y + e / 2, s - e, s - e, r - e / 2)}" fill="none" stroke="url(#avr{i})" stroke-width="{num(e)}"/>'
+        fd, fb = frame(n, i, shape, inner, "#5E5E5E", "#E4E4E4", 0, room=room, ratio=ratio)
+        return defs + de + fe + fd, fb
+
+    # ── sapphire ──────────────────────────────────────────────────────────
+
+    SAPPHIRE = {"room": 0.012, "ratio": 0.225, "share": 0.50}
+
+    def style_sapphire(n, c, d, i, shape="folder"):
+        """After the WSM application icon: a sapphire-blue tile (vivid blue at the top, navy then
+        violet at the bottom, a glow at the top left), a bright rim, the emblem in frosted glass,
+        sky blue on its left and almost white on its right like the reference's face, a paler
+        glass copy behind it, and a cyan orbit passing behind it and in front of it from 48 px.
+        One look for the whole series: the icon's color is left out, as in the reference."""
+        room, ratio = SAPPHIRE["room"], SAPPHIRE["ratio"]
+        x, y, s, r = box(n, room, ratio)
+        d = emblem(d, n, shape, SAPPHIRE["share"], room)
+        if n <= 24:
+            defs = grad(f"avg{i}", 0, y, 0, y + s, ((0, "#0C4CC0", None), (1, "#1A2C94", None)))
+            de, be = paint_mono(d, n, i, "#EAF5FF")
+            fd, fb = frame(n, i, shape, fill_rect(n, f"url(#avg{i})") + be, "#7FB8F2", "#8FE8FF", room=room, ratio=ratio)
+            return defs + de + fd, fb
+        defs = grad(f"avg{i}", 0, y, 0, y + s, ((0, "#0A4EC4", None), (0.45, "#003EB0", None), (0.80, "#0A2680", None),
+                                                (1, "#1A2884", None)))
+        inner = fill_rect(n, f"url(#avg{i})")
+        x0, y0, x1, y1 = pixel_box(d)
+        # an azure halo behind the emblem, the edges sunk into navy, light at the top left, violet at the bottom
+        defs += radial(f"avh{i}", (x0 + x1) / 2, (y0 + y1) / 2, s * 0.48, ((0, "#1E8CFF", 0.60), (0.6, "#0E6AF0", 0.25), (1, "#0A50D0", 0)))
+        defs += radial(f"avn{i}", n / 2, n * 0.48, s * 0.74, ((0, "#081C66", 0), (0.62, "#081C66", 0), (1, "#06124A", 0.85)))
+        defs += radial(f"avb{i}", x + s * 0.10, y + s * 0.06, s * 0.50, ((0, "#4A9CF2", 0.70), (1, "#2F7CE0", 0)))
+        defs += radial(f"avv{i}", x + s * 0.70, y + s * 1.04, s * 0.50, ((0, "#6A5CF0", 0.40), (1, "#5A4FE0", 0)))
+        inner += "".join(fill_rect(n, f"url(#av{k}{i})") for k in "hnbv")
+        rings_back = rings_front = ""
+        if n >= 48:
+            # measured on the reference: an ellipse as wide as the tile, tilted by 15 degrees,
+            # its back half hidden behind the emblem, its front half a glass ribbon, thick at the
+            # bottom and thin at its ends, with a bright lower edge, cyan on the left, violet on the right
+            cx, cy = n / 2, y + s * 0.60
+            ra, rb = s * 0.53, s * 0.21
+            t = max(1.5, s * 0.05)
+            ax, ay, bx, by = ra, rb + t / 2, ra * 0.975, rb - t / 2
+
+            def band(sweep_out, sweep_in):
+                return (f'M{num(-ax)},0 A{num(ax)},{num(ay)} 0 0 {sweep_out} {num(ax)},0 L{num(bx)},0 '
+                        f'A{num(bx)},{num(by)} 0 0 {sweep_in} {num(-bx)},0 Z')
+
+            defs += grad(f"avq{i}", -ra, 0, ra, 0, ((0, "#C8F8FF", 0.85), (0.40, "#6CD4FF", 0.62), (0.80, "#6F8CFF", 0.55),
+                                                    (1, "#8C7CFF", 0.45)))
+            defs += grad(f"avqe{i}", -ra, 0, ra, 0, ((0, "#F2FEFF", 1), (0.55, "#BDEFFF", 0.95), (1, "#A99CFF", 0.70)))
+            edge = max(0.8, n * 0.007)
+            front = (f'<path d="{band(0, 1)}" fill="url(#avq{i})"/>'
+                     f'<path d="M{num(-ax)},0 A{num(ax)},{num(ay)} 0 0 0 {num(ax)},0" fill="none" '
+                     f'stroke="url(#avqe{i})" stroke-width="{num(edge)}"/>')
+            fg, glow = filtered(f"avqg{i}", front, f'<feGaussianBlur stdDeviation="{num(n * 0.010)}" result="b"/>'
+                                                   f'<feMerge><feMergeNode in="b"/><feMergeNode in="SourceGraphic"/></feMerge>', "200%")
+            defs += fg
+            turn = f"translate({num(cx)} {num(cy)}) rotate(-15)"
+            rings_back = f'<g transform="{turn}"><path d="{band(1, 0)}" fill="url(#avq{i})" opacity="0.18"/></g>'
+            rings_front = f'<g transform="{turn}">{glow}</g>'
+        inner += rings_back
+        if n >= 48 and not d["pixel"]:
+            o = n * 0.035
+            db, bb = paint_mono(d, n, f"{i}b", "#6FB8F4")
+            defs += db
+            inner += f'<g transform="translate({num(o)} {num(-o)})" opacity="0.32">{bb}</g>'
+        defs += grad(f"avo{i}", x0, 0, x1, 0, ((0, "#2E9CF0", None), (0.50, "#58BEF6", None), (0.56, "#DCEEFC", None),
+                                               (1, "#F2F7FF", None)))
+        de, be = paint_mono(d, n, i, f"url(#avo{i})")
+        fe, be = drop(f"ave{i}", be, n, n * 0.016, n * 0.022, 0.45, "#061A5C")
+        inner += f'<g opacity="0.96">{be}</g>' + rings_front
+        e = max(1.0, n / 96)
+        defs += grad(f"avr{i}", 0, y, 0, y + s, ((0, "#4C8EE8", 0.85), (0.12, "#2A60C8", 0.20), (0.85, "#1A2A80", 0.20),
+                                                 (1, "#5A64E0", 0.90)))
+        inner += f'<path d="{rounded(x + e / 2, y + e / 2, s - e, s - e, r - e / 2)}" fill="none" stroke="url(#avr{i})" stroke-width="{num(e)}"/>'
+        fd, fb = frame(n, i, shape, inner, "#A9D6FA", "#8FE8FF", 0.35, room=room, ratio=ratio)
+        return defs + de + fe + fd, fb
+
     return {
+        "onyx": ("after the Factory app icon: near-black satin tile, brushed silver emblem, one look for "
+                 "the series", style_onyx),
+        "sapphire": ("after the WSM app icon: sapphire-blue tile, frosted two-tone glass emblem, cyan orbit, "
+                     "one look for the series", style_sapphire),
         "liquidglass": ("thick tinted glass as iOS 26 draws it: partly transparent, a bright rim, white emblem "
                         "with colored fringes", style_liquidglass),
         "mica": ("Windows 11 acrylic: a dark frosted tile tinted with the color, fine grain, bright emblem", style_mica),

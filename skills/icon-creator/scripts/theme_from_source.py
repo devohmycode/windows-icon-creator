@@ -6,6 +6,18 @@ Usage (from the icons folder, or with --root):
     python theme_from_source.py create <image|folder|url> --name <name> [--global] [--yes]
                                 [--license L] [--description D] [--force] [--no-preview]
     python theme_from_source.py preview <name> [--open] [--colors "#3E63DD,#E5484D"]
+    python theme_from_source.py clone <lnk|exe|ico|png|folder> --name <name> [--rounds 12] [--global]
+                                [--license L] [--description D] [--force] [--decor-image]
+    python theme_from_source.py segment <lnk|exe|ico|png|folder> --out <folder>
+
+clone reproduces the style of one model icon (an application, a shortcut, an icon file) in one
+command: it extracts every size of the model, segments and measures each, traces its emblem,
+writes the theme, then renders the model's own icon in it and corrects the theme until it matches
+the model at 256, 48, 32 and 16 px within fixed thresholds (or says what stays outside), and
+writes the proof clone.png. Exit code 4 when a threshold is still missed. style_clone.py tells
+the steps; references/themes.md the thresholds.
+
+segment writes the tile, emblem and decor masks of every size and a control sheet, nothing else.
 
 create measures the pictures (.png .jpg .webp .bmp .gif .ico .svg): silhouette, outline, face
 shading, drop shadow, palette, emblem; for a folder, whether the hue changes from icon to icon
@@ -963,9 +975,26 @@ def main() -> None:
     p.add_argument("--root", help="icons folder")
     p.add_argument("--open", action="store_true", help="open preview.html")
     p.add_argument("--colors", help="sample colors, comma-separated (default: #3E63DD,#E5484D)")
+    p = sub.add_parser("clone", help="reproduce the style of one model icon, checked pixel by pixel")
+    p.add_argument("source", help="a program, a shortcut (.lnk), an .ico, a picture, or a folder of <size>.png")
+    p.add_argument("--name", required=True, help="theme name (lowercase, not a built-in style)")
+    p.add_argument("--root", help="icons folder")
+    p.add_argument("--global", dest="global_", action="store_true", help="into the user's themes (every icons folder)")
+    p.add_argument("--rounds", type=int, default=12, help="comparison rounds at most (default 12)")
+    p.add_argument("--license", help="license of the model (default: unknown)")
+    p.add_argument("--description", help="one line describing the theme")
+    p.add_argument("--force", action="store_true", help="replace a theme of the same name")
+    p.add_argument("--decor-image", action="store_true",
+                   help="draw a decor no primitive fits as the model's own decor cut out (this PC only)")
+    p = sub.add_parser("segment", help="the tile, emblem and decor masks of a model, and a control sheet")
+    p.add_argument("source")
+    p.add_argument("--out", required=True, help="folder to write into")
     a = ap.parse_args()
     if a.cmd == "create":
         sys.exit(create(a))
+    if a.cmd in ("clone", "segment"):
+        import style_clone
+        sys.exit(style_clone.clone(a) if a.cmd == "clone" else style_clone.segment_command(a))
     root = paths.set_root(paths.resolve_root(a.root))
     preview(root, a.name, a.open, [c.strip() for c in a.colors.split(",")] if a.colors else None)
 

@@ -18,6 +18,14 @@
     The PNG file to write (created or replaced).
 .PARAMETER Size
     The side of the square image, in pixels; default 256 (the largest the shell gives).
+.PARAMETER AllSizes
+    Every size the program holds (16, 20, 24, 32, 40, 48, 64, 96 and 256 px), each as its
+    publisher drew it (PrivateExtractIcons, read with its exact alpha), into -OutDir/<size>.png.
+    A .lnk is resolved first (its IconLocation, else its TargetPath). This is the model of a
+    style reproduced from an application (theme_from_source.py clone): the small images are
+    often drawn apart and differ from the 256 px one.
+.PARAMETER OutDir
+    The folder for -AllSizes.
 
 .EXAMPLE
     pwsh -File extract_icon.ps1 -Target "$env:windir\notepad.exe" -Out notepad.png
@@ -25,12 +33,16 @@
     pwsh -File extract_icon.ps1 -Target "Microsoft.WindowsCalculator_8wekyb3d8bbwe!App" -Out calculator.png
 .EXAMPLE
     pwsh -File extract_icon.ps1 -Target "$env:windir\System32\imageres.dll,-109" -Out thispc.png
+.EXAMPLE
+    pwsh -File extract_icon.ps1 -Target "$env:APPDATA\Microsoft\Windows\Start Menu\Programs\Factory.lnk" -AllSizes -OutDir reference
 #>
 [CmdletBinding()]
 param(
     [Parameter(Mandatory)] [string]$Target,
-    [Parameter(Mandatory)] [string]$Out,
-    [int]$Size = 256
+    [string]$Out,
+    [int]$Size = 256,
+    [switch]$AllSizes,
+    [string]$OutDir
 )
 $ErrorActionPreference = 'Stop'
 Add-Type -AssemblyName System.Drawing
@@ -68,6 +80,64 @@ public static class ShellImage
     [DllImport("gdi32.dll")] static extern int GetDIBits(IntPtr dc, IntPtr hbmp, int start, int lines, IntPtr bits, ref BITMAPINFO bmi, int usage);
     [DllImport("user32.dll")] static extern bool DestroyIcon(IntPtr h);
     [DllImport("user32.dll")] static extern bool DrawIconEx(IntPtr dc, int x, int y, IntPtr hIcon, int cx, int cy, int step, IntPtr brush, int flags);
+    [DllImport("user32.dll", CharSet = CharSet.Unicode)] static extern uint PrivateExtractIcons(string file, int index, int cx, int cy, IntPtr[] icons, uint[] ids, uint count, uint flags);
+    [DllImport("user32.dll")] static extern bool GetIconInfo(IntPtr hIcon, out ICONINFO info);
+
+    [StructLayout(LayoutKind.Sequential)]
+    struct ICONINFO { public bool fIcon; public int xHotspot; public int yHotspot; public IntPtr hbmMask; public IntPtr hbmColor; }
+
+    // the image the program itself holds at this size (the publisher's own drawing when it has
+    // one, else Windows' reduction of the nearest one), read from the icon's color bitmap so that
+    // its alpha stays exact; an icon without alpha takes it from its mask
+    public static Bitmap ResourceImage(string file, int index, int size)
+    {
+        var icons = new IntPtr[1]; var ids = new uint[1];
+        uint got = PrivateExtractIcons(file, index, size, size, icons, ids, 1, 0);
+        if (got == 0 || got == 0xFFFFFFFF || icons[0] == IntPtr.Zero) throw new InvalidOperationException("No icon " + index + " at " + size + " px in " + file + ".");
+        ICONINFO info;
+        try
+        {
+            if (!GetIconInfo(icons[0], out info) || info.hbmColor == IntPtr.Zero) throw new InvalidOperationException("Icon " + index + " of " + file + " has no color bitmap.");
+            IntPtr dc = CreateCompatibleDC(IntPtr.Zero);
+            try
+            {
+                Bitmap bmp = DibToBitmap(dc, info.hbmColor, size, false);
+                if (!HasAlpha(bmp))
+                {
+                    Bitmap mask = DibToBitmap(dc, info.hbmMask, size, false);
+                    ApplyMask(bmp, mask);
+                    mask.Dispose();
+                }
+                return bmp;
+            }
+            finally
+            {
+                DeleteDC(dc);
+                if (info.hbmColor != IntPtr.Zero) DeleteObject(info.hbmColor);
+                if (info.hbmMask != IntPtr.Zero) DeleteObject(info.hbmMask);
+            }
+        }
+        finally { DestroyIcon(icons[0]); }
+    }
+
+    static bool HasAlpha(Bitmap bmp)
+    {
+        for (int y = 0; y < bmp.Height; y++)
+            for (int x = 0; x < bmp.Width; x++)
+                if (bmp.GetPixel(x, y).A != 0) return true;
+        return false;
+    }
+
+    static void ApplyMask(Bitmap bmp, Bitmap mask)
+    {
+        for (int y = 0; y < bmp.Height; y++)
+            for (int x = 0; x < bmp.Width; x++)
+            {
+                Color c = bmp.GetPixel(x, y);
+                bool hidden = mask.GetPixel(x, y).R > 127;
+                bmp.SetPixel(x, y, Color.FromArgb(hidden ? 0 : 255, c.R, c.G, c.B));
+            }
+    }
 
     [StructLayout(LayoutKind.Sequential)]
     struct BITMAPINFO { public int biSize; public int biWidth; public int biHeight; public short biPlanes; public short biBitCount; public int biCompression; public int biSizeImage; public int biXPelsPerMeter; public int biYPelsPerMeter; public int biClrUsed; public int biClrImportant; }
@@ -163,6 +233,42 @@ public static class ShellImage
 '@
 }
 
+if ($AllSizes) {
+    # every size the program holds, as drawn by its publisher: <OutDir>/<size>.png
+    if (-not $OutDir) { throw 'Give -OutDir with -AllSizes.' }
+    $dir = $ExecutionContext.SessionState.Path.GetUnresolvedProviderPathFromPSPath($OutDir)
+    New-Item -ItemType Directory -Path $dir -Force | Out-Null
+    $expanded = [Environment]::ExpandEnvironmentVariables($Target.Trim())
+    $file = $null; $index = 0; $parsingName = $null
+    if ($expanded -match '^(?<file>.+\.(?:dll|exe|cpl|ocx|ico))\s*,\s*(?<idx>-?\d+)\s*$') { $file = $Matches.file; $index = [int]$Matches.idx }
+    elseif ($expanded -like '*.lnk' -and (Test-Path -LiteralPath $expanded)) {
+        $lnk = (New-Object -ComObject WScript.Shell).CreateShortcut((Resolve-Path -LiteralPath $expanded).ProviderPath)
+        $loc = [Environment]::ExpandEnvironmentVariables([string]$lnk.IconLocation)
+        if ($loc -match '^(?<file>.+?)\s*,\s*(?<idx>-?\d+)$' -and $Matches.file -and (Test-Path -LiteralPath $Matches.file)) { $file = $Matches.file; $index = [int]$Matches.idx }
+        elseif ($lnk.TargetPath -and (Test-Path -LiteralPath $lnk.TargetPath -PathType Leaf)) { $file = $lnk.TargetPath }
+        else { $parsingName = (Resolve-Path -LiteralPath $expanded).ProviderPath }
+    }
+    elseif (Test-Path -LiteralPath $expanded -PathType Leaf) { $file = $expanded }
+    elseif ($expanded -like 'shell:*') { $parsingName = $expanded }
+    elseif ($expanded -like '*!*') { $parsingName = "shell:AppsFolder\$expanded" }
+    else { throw "Not found: $expanded" }
+    $sizes = 16, 20, 24, 32, 40, 48, 64, 96, 256
+    $done = @()
+    foreach ($s in $sizes) {
+        try {
+            if ($file) { $bmp = [IconExtract.ShellImage]::ResourceImage((Resolve-Path -LiteralPath $file).ProviderPath, $index, $s) }
+            else { $bmp = [IconExtract.ShellImage]::ItemImage($parsingName, $s) }
+        } catch { Write-Warning "$s px: $($_.Exception.Message)"; continue }
+        try { $bmp.Save((Join-Path $dir "$s.png"), [System.Drawing.Imaging.ImageFormat]::Png); $done += $s }
+        finally { $bmp.Dispose() }
+    }
+    if (-not $done) { throw "No size could be extracted from $expanded." }
+    $from = if ($file) { "$file,$index" } else { $parsingName }
+    "Saved $($done -join ', ') px into $dir (from $from)"
+    return
+}
+
+if (-not $Out) { throw 'Give -Out (or -AllSizes -OutDir <folder>).' }
 if ($Size -lt 16 -or $Size -gt 1024) { throw 'Give a -Size between 16 and 1024.' }
 $outPath = $ExecutionContext.SessionState.Path.GetUnresolvedProviderPathFromPSPath($Out)
 $outDir = Split-Path $outPath -Parent
