@@ -35,6 +35,10 @@ except ImportError:
 FOLDER_SIZES = (16, 20, 24, 32, 40, 48, 64, 96, 256)
 APP_SIZES = (16, 20, 24, 30, 32, 36, 40, 48, 60, 64, 72, 80, 96, 256)
 SUPERSAMPLE = 4
+SUPERSAMPLE_LARGE = 2         # sizes > 64 px need 2x supersampling, fitting 4x more items per sheet
+SUPERSAMPLE_LARGE_FROM = 65
+SHEET_MAX = 4096              # max width and height (px) of a 2D-packed browser capture sheet
+SHEET_GAP = 8
 CAPTURE_ATTEMPTS = 3     # browser launches per batch before giving up
 CAPTURE_PATIENCE = 25    # seconds to wait for a screenshot before launching again
 LIGHT_BG = (255, 255, 255)
@@ -69,20 +73,64 @@ def browser() -> Path:
              f"(or set {BROWSER_ENV} to a Chromium browser). Run {HERE / 'doctor.ps1'} for help.")
 
 
-def _capture(batch: list, folder: Path, k: int = SUPERSAMPLE) -> dict:
-    """Renders a batch of SVGs side by side in one browser screenshot, then crops and reduces."""
-    x, parts, boxes = 0, [], {}
-    for i, (key, n, svg) in enumerate(batch):
+def supersample_for(size: int, supersample: int | None = None) -> int:
+    """Supersampling factor for a given icon size: 4x up to 64 px, 2x above, unless overridden."""
+    if supersample is not None:
+        return max(1, int(supersample))
+    return SUPERSAMPLE_LARGE if size >= SUPERSAMPLE_LARGE_FROM else SUPERSAMPLE
+
+
+def _pack_batches(items: list, supersample: int | None = None,
+                  max_side: int = SHEET_MAX, gap: int = SHEET_GAP) -> list[tuple[int, int, list]]:
+    """Packs SVGs into 2D shelf-packed sheets (<= max_side x max_side) sorted tallest-first.
+
+    Returns [(sheet_w, sheet_h, [(key, n, k, x, y, svg_text), ...]), ...].
+    """
+    prepared = []
+    for idx, (key, n, svg) in enumerate(items):
+        text = svg if str(svg).lstrip().startswith("<") else Path(svg).read_text(encoding="utf-8")
+        k = supersample_for(n, supersample)
+        prepared.append((n * k, idx, key, n, k, text))
+    prepared.sort(key=lambda it: (-it[0], it[1]))
+
+    batches: list[tuple[int, int, list]] = []
+    placed: list = []
+    x = y = row_h = sheet_w = 0
+
+    def flush():
+        nonlocal placed, x, y, row_h, sheet_w
+        if placed:
+            batches.append((max(1, sheet_w), max(1, y + row_h), placed))
+            placed, x, y, row_h, sheet_w = [], 0, 0, 0, 0
+
+    for side, _, key, n, k, text in prepared:
+        if placed and x > 0 and x + side > max_side:
+            y += row_h + gap
+            x = 0
+            row_h = 0
+        if placed and y + side > max_side:
+            flush()
+        placed.append((key, n, k, x, y, text))
+        sheet_w = max(sheet_w, x + side)
+        row_h = max(row_h, side)
+        x += side + gap
+    flush()
+    return batches
+
+
+def _capture(sheet_w: int, sheet_h: int, placed: list, folder: Path) -> dict:
+    """Renders a 2D-packed sheet of SVGs in one browser screenshot, then crops and reduces."""
+    parts, specs = [], {}
+    for i, (key, n, k, x, y, svg) in enumerate(placed):
         f = folder / f"s{i}.svg"
         f.write_text(svg, encoding="utf-8")
-        parts.append(f'<img src="{f.as_uri()}" width="{n * k}" height="{n * k}" '
-                     f'style="position:absolute;left:{x}px;top:0">')
-        boxes[key] = (x, 0, x + n * k, n * k)
-        x += n * k + 8
+        side = n * k
+        parts.append(f'<img src="{f.as_uri()}" width="{side}" height="{side}" '
+                     f'style="position:absolute;left:{x}px;top:{y}px">')
+        specs[key] = ((x, y, x + side, y + side), k)
     page = folder / "page.html"
     page.write_text('<!doctype html><meta charset="utf-8"><style>html,body{margin:0;'
                     'background:transparent;overflow:hidden}</style>' + "".join(parts), encoding="utf-8")
-    height = max(n for _, n, _ in batch) * k
     # About one launch in forty never writes its screenshot (Edge, several batches in parallel);
     # a fresh launch with a new profile then succeeds, so wait a while and try again rather than
     # waiting the whole deadline. A batch normally takes 2 to 13 s.
@@ -97,13 +145,17 @@ def _capture(batch: list, folder: Path, k: int = SUPERSAMPLE) -> dict:
                 "--no-first-run", "--no-default-browser-check", "--disable-extensions",
                 f"--user-data-dir={folder / f'profile{attempt}'}", "--force-device-scale-factor=1",
                 "--force-color-profile=srgb", "--default-background-color=00000000",
-                f"--window-size={x},{height}", f"--screenshot={shot}", page.as_uri(),
+                f"--window-size={sheet_w},{sheet_h}", f"--screenshot={shot}", page.as_uri(),
             ], check=True, stdin=subprocess.DEVNULL, stdout=log, stderr=subprocess.STDOUT, timeout=120)
         last = attempt == CAPTURE_ATTEMPTS
         sheet = _wait_for_image(shot, 60 if last else CAPTURE_PATIENCE, required=last)
         if sheet is not None:
             break
-    return {key: sheet.crop(b).convert("RGBa").reduce(k).convert("RGBA") for key, b in boxes.items()}
+    out = {}
+    for key, (box, k) in specs.items():
+        crop = sheet.crop(box)
+        out[key] = crop if k == 1 else crop.convert("RGBa").reduce(k).convert("RGBA")
+    return out
 
 
 def _wait_for_image(path: Path, seconds: float = 60, required: bool = True) -> Image.Image | None:
@@ -124,33 +176,29 @@ def _wait_for_image(path: Path, seconds: float = 60, required: bool = True) -> I
             time.sleep(0.2)
 
 
-def render(items: list, supersample: int = SUPERSAMPLE) -> dict:
+def render(items: list, supersample: int | None = None) -> dict:
     """Renders SVGs at their exact size.
 
     items: list of (key, size, svg), svg being SVG text or a file path.
-    Returns {key: RGBA image}. Batches (≤ 4096 px wide) run in parallel.
+    supersample: fixed factor, or None for adaptive (4x up to 64 px, 2x above).
+    Returns {key: RGBA image}. 2D-packed sheets (<= 4096x4096) run in parallel.
     """
-    batches, batch, width = [], [], 0
-    for key, n, svg in items:
-        text = svg if str(svg).lstrip().startswith("<") else Path(svg).read_text(encoding="utf-8")
-        w = n * supersample + 8
-        if batch and width + w > 4096:
-            batches.append(batch)
-            batch, width = [], 0
-        batch.append((key, n, text))
-        width += w
-    if batch:
-        batches.append(batch)
+    if not items:
+        return {}
+    batches = _pack_batches(items, supersample)
     result = {}
     with tempfile.TemporaryDirectory(ignore_cleanup_errors=True) as root:
         def run(i_batch):
-            i, content = i_batch
+            i, (sheet_w, sheet_h, placed) = i_batch
             d = Path(root, f"batch{i}")
             d.mkdir()
-            return _capture(content, d, supersample)
-        with ThreadPoolExecutor(max_workers=4) as ex:
-            for r in ex.map(run, enumerate(batches)):
-                result.update(r)
+            return _capture(sheet_w, sheet_h, placed, d)
+        if len(batches) == 1:
+            result.update(run((0, batches[0])))
+        else:
+            with ThreadPoolExecutor(max_workers=min(4, len(batches))) as ex:
+                for r in ex.map(run, enumerate(batches)):
+                    result.update(r)
     return result
 
 
@@ -182,24 +230,29 @@ def source_for(size: int, sources: dict) -> object:
 
 # ── .ico files ─────────────────────────────────────────────────────────────
 
+_VISIBLE_LUT = [0] + [255] * 255
+_TRANSPARENT_LUT = [255] + [0] * 255
+
+
 def dib_block(im: Image.Image) -> bytes:
     """One image as the block of an .ico or .cur entry: 32-bit BMP (BGRA bottom-up, straight
     alpha) followed by its AND mask (1 where alpha is 0), height doubled as the format wants."""
     im = im.convert("RGBA")
     w, h = im.size
     alpha = im.getchannel("A")
-    visible = alpha.point(lambda v: 255 if v else 0)
+    visible = alpha.point(_VISIBLE_LUT)
     clean = Image.composite(im, Image.new("RGBA", im.size, (0, 0, 0, 0)), visible)
     colors = clean.transpose(Image.Transpose.FLIP_TOP_BOTTOM).tobytes("raw", "BGRA")
     row = (w + 31) // 32 * 4
-    a = alpha.transpose(Image.Transpose.FLIP_TOP_BOTTOM).tobytes()
-    mask = bytearray(row * h)
-    for y in range(h):
-        for x in range(w):
-            if a[y * w + x] == 0:
-                mask[y * row + x // 8] |= 0x80 >> (x % 8)
+    raw_row = (w + 7) // 8
+    raw = alpha.transpose(Image.Transpose.FLIP_TOP_BOTTOM).point(_TRANSPARENT_LUT, mode="1").tobytes()
+    if raw_row == row:
+        mask = raw
+    else:
+        pad = b"\x00" * (row - raw_row)
+        mask = b"".join(raw[i:i + raw_row] + pad for i in range(0, len(raw), raw_row))
     header = struct.pack("<IiiHHIIiiII", 40, w, h * 2, 1, 32, 0, len(colors) + len(mask), 0, 0, 0, 0)
-    return header + colors + bytes(mask)
+    return header + colors + mask
 
 
 def write_ico(path: Path, images: dict) -> None:
