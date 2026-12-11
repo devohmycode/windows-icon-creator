@@ -1,16 +1,22 @@
-"""Object styles: clapper.
-The tile drawn as a real object, after skeuomorphic application icons: a clapperboard, its hinged
-bar striped in black and in a gradient across three neighboring hues of the color, a black slate
-held by screws, the emblem in white chalk.
-Every icon is a nearly square tile: folders and applications are the tile alone, a file has the
-tile's top-right corner cut off and folded down in front of it, a drive a small light at the
-bottom right. Details are dropped at 24 px and below, where they would only blur.
+"""Object styles: clapper, ticket3d, denim3d.
+The icon drawn as a real object. clapper, after skeuomorphic application icons: a clapperboard, its
+hinged bar striped in black and in a gradient across three neighboring hues of the color, a black
+slate held by screws, the emblem in white chalk, on a nearly square tile (a file has the tile's
+top-right corner cut off and folded down in front of it, a drive a small light at the bottom
+right). ticket3d and denim3d have their own outline and are rendered by Blender from 32 px
+(emblem_3d.py render ticket3d | denim3d: _source/blender/ticket/, _source/blender/denim/): an
+admission ticket (card of the color, a notch in each short side, a perforated stub, the emblem
+printed in a deep tone) and a jeans back pocket (cloth dyed in the color, two rows of orange
+stitches, copper rivets, the emblem embroidered in cream). At 24 px and below, and for an emblem
+Blender cannot extrude (drawn with strokes), they are a flat drawing of the same object. A file
+carries a small white page at its top right, a drive a small light at its bottom right.
+Details are dropped at 24 px and below, where they would only blur.
 
 folder_icons registers them with STYLES.update(make(globals())).
 """
 import math
 
-from styles_craft import placer
+from styles_craft import placer, view_render
 
 RATIO = 0.07          # corner radius as a share of the tile: the model icons are almost square
 
@@ -18,7 +24,7 @@ RATIO = 0.07          # corner radius as a share of the tile: the model icons ar
 def make(ns: dict) -> dict:
     paint_mono, tone, rgba = ns["paint_mono"], ns["tone"], ns["rgba"]
     num, oklch, from_oklch = ns["num"], ns["oklch"], ns["from_oklch"]
-    tile_margin, tile_shadow = ns["tile_margin"], ns["tile_shadow"]
+    tile_margin, tile_shadow, hex_rgb = ns["tile_margin"], ns["tile_shadow"], ns["hex_rgb"]
     place = placer(ns)
 
     # ── helpers ───────────────────────────────────────────────────────────
@@ -188,6 +194,176 @@ def make(ns: dict) -> dict:
         fd, fb = frame(n, i, shape, inner, "#E8E8E4", stripe, 0.35)
         return defs + fd, fb
 
+    # ── objects with their own outline: ticket3d, denim3d ────────────────
+
+    def marks(n, shape, led):
+        """What tells a file (a small white page at the top right) and a drive (a light at the
+        bottom right) from an application."""
+        m = tile_margin(n)
+        s = n - 2 * m
+        if shape == "file":
+            if n <= 24:
+                x0 = n - m - 4
+                return (f'<rect x="{x0}" y="{m}" width="4" height="5" fill="#FFFFFF"/>'
+                        f'<rect x="{x0 + 3}" y="{m}" width="1" height="1" fill="#8E949B"/>')
+            w, h, f = s * 0.22, s * 0.28, s * 0.09
+            x0, y0 = m + s - w, m
+            return (f'<path d="M{num(x0)},{num(y0)} H{num(x0 + w - f)} L{num(x0 + w)},{num(y0 + f)} V{num(y0 + h)} H{num(x0)} Z" '
+                    f'fill="#FFFFFF" stroke="#30343A" stroke-opacity="0.45" stroke-width="{num(max(0.6, n / 200))}"/>'
+                    f'<path d="M{num(x0 + w - f)},{num(y0)} V{num(y0 + f)} H{num(x0 + w)} Z" fill="#CBD0D6"/>')
+        if shape == "drive":
+            if n <= 24:
+                return f'<rect x="{n - m - 3}" y="{n - m - 3}" width="2" height="2" fill="{led}"/>'
+            return (f'<circle cx="{num(m + s * 0.88)}" cy="{num(m + s * 0.88)}" r="{num(s * 0.055)}" fill="{led}" '
+                    f'stroke="#FFFFFF" stroke-width="{num(max(0.8, n / 128))}"/>')
+        return ""
+
+    def lifted(n, i, body, opacity=0.36):
+        """The body over a soft shadow that stays inside the tile's margin, from 32 px."""
+        if n < 32:
+            return "", body
+        dy, sd = tile_shadow(n)
+        return fx(f"obs{i}", n, body, f'<feDropShadow dx="0" dy="{num(dy)}" stdDeviation="{num(sd)}" '
+                                      f'flood-color="#000000" flood-opacity="{num(opacity)}"/>')
+
+    def thing(n, i, shape, outline, inner, led):
+        """A flat object: its content kept inside its outline, the file's or drive's mark, a shadow."""
+        defs = f'<clipPath id="obc{i}"><path d="{outline}"/></clipPath>'
+        fs, body = lifted(n, i, f'<g clip-path="url(#obc{i})">{inner}</g>' + marks(n, shape, led))
+        return defs + fs, body
+
+    def grain(key, n, seed, strength):
+        """Fine light and dark specks over the whole cell."""
+        out_defs, out_body = "", ""
+        for k, (color, sd) in enumerate((("#FFFFFF", seed % 97), ("#000000", seed % 89 + 3))):
+            r, g, b = (num(v) for v in hex_rgb(color))
+            out_defs += (f'<filter id="obg{key}{k}" x="0" y="0" width="100%" height="100%" color-interpolation-filters="sRGB">'
+                         f'<feTurbulence type="fractalNoise" baseFrequency="{num(0.9 * 256 / n / 2)}" numOctaves="2" seed="{sd}"/>'
+                         f'<feColorMatrix type="matrix" values="0 0 0 0 {r}  0 0 0 0 {g}  0 0 0 0 {b}  '
+                         f'0 0 0 {num(strength)} {num(-strength * 0.37)}"/></filter>')
+            out_body += f'<rect width="{n}" height="{n}" filter="url(#obg{key}{k})"/>'
+        return out_defs, out_body
+
+    def seed_of(d):
+        return sum(ord(ch) * (k + 1) for k, ch in enumerate(d.get("icon", "x")))
+
+    def emblem_at(d, n, cx, cy, share):
+        s = n - 2 * tile_margin(n)
+        return place(d, n, cx, cy, n * share * (s / (n * 0.89)))
+
+    def flat_ticket(n, c, d, i, shape="folder"):
+        """An admission ticket: card of the color, a half-round notch in each short side, a stub torn
+        along a row of perforations with its bars, a printed frame; the emblem in a deep tone."""
+        m = tile_margin(n)
+        s = n - 2 * m
+        deep = tone(c, L=0.28, chroma=1.0)
+        if n <= 24:
+            pad = round(s * 0.14)
+            d = emblem_at(d, n, n / 2, n / 2, 0.54)
+            de, be = paint_mono(d, n, i, deep)
+            fd, fb = thing(n, i, shape, rounded(m, m + pad, s, s - 2 * pad, 1.5), fill_rect(n, tone(c, L=0.74, chroma=0.95)) + be, deep)
+            return de + fd, fb
+        y0, y1 = m + s * 0.17, m + s * 0.83
+        cy = (y0 + y1) / 2
+        x0, x1 = m, m + s
+        r, nr, q, px = s * 0.05, s * 0.075, s * 0.022, m + s * 0.74
+        outline = (f"M{num(x0 + r)},{num(y0)} H{num(px - q)} A{num(q)},{num(q)} 0 0 0 {num(px + q)},{num(y0)} H{num(x1 - r)} "
+                   f"Q{num(x1)},{num(y0)} {num(x1)},{num(y0 + r)} V{num(cy - nr)} A{num(nr)},{num(nr)} 0 0 0 {num(x1)},{num(cy + nr)} "
+                   f"V{num(y1 - r)} Q{num(x1)},{num(y1)} {num(x1 - r)},{num(y1)} H{num(px + q)} A{num(q)},{num(q)} 0 0 0 {num(px - q)},{num(y1)} "
+                   f"H{num(x0 + r)} Q{num(x0)},{num(y1)} {num(x0)},{num(y1 - r)} V{num(cy + nr)} A{num(nr)},{num(nr)} 0 0 0 {num(x0)},{num(cy - nr)} "
+                   f"V{num(y0 + r)} Q{num(x0)},{num(y0)} {num(x0 + r)},{num(y0)} Z")
+        defs = grad(f"oba{i}", 0, y0, 0, y1, ((0, tone(c, L=0.80, chroma=0.85), None), (1, tone(c, L=0.66, chroma=1.0), None)))
+        lw = max(1.0, n / 170)
+        inner = fill_rect(n, f"url(#oba{i})")
+        inner += f'<rect x="{num(px)}" y="{num(y0)}" width="{num(x1 - px)}" height="{num(y1 - y0)}" fill="#FFFFFF" fill-opacity="0.16"/>'
+        inner += (f'<path d="M{num(px)},{num(y0 + q * 1.6)} V{num(y1 - q * 1.6)}" stroke="{deep}" stroke-opacity="0.55" '
+                  f'stroke-width="{num(lw)}" stroke-dasharray="{num(s * 0.022)} {num(s * 0.022)}"/>')
+        if n >= 48:
+            ins = s * 0.055
+            inner += (f'<rect x="{num(x0 + nr + ins * 0.6)}" y="{num(y0 + ins)}" width="{num(px - x0 - nr - ins * 1.6)}" height="{num(y1 - y0 - 2 * ins)}" '
+                      f'rx="{num(s * 0.02)}" fill="none" stroke="{deep}" stroke-opacity="0.55" stroke-width="{num(lw)}"/>')
+            bars, bx = "", px + s * 0.055
+            for bw in (0.014, 0.008, 0.02, 0.008, 0.014, 0.008):
+                bars += f'<rect x="{num(bx)}" y="{num(cy - s * 0.17)}" width="{num(s * bw)}" height="{num(s * 0.34)}"/>'
+                bx += s * (bw + 0.011)
+            inner += f'<g fill="{deep}" fill-opacity="0.8">{bars}</g>'
+        if n >= 64:
+            gd, gb = grain(f"{i}t", n, seed_of(d), 0.30)
+            defs += gd
+            inner += gb
+        d = emblem_at(d, n, (x0 + nr + px) / 2, cy, 0.36)
+        de, be = paint_mono(d, n, i, deep)
+        fd, fb = thing(n, i, shape, outline, inner + be, deep)
+        return defs + de + fd, fb
+
+    def flat_denim(n, c, d, i, shape="folder"):
+        """A jeans back pocket: twill dyed in the color, worn paler at its center, a hem, two rows of
+        orange stitches along its edge, a copper rivet at each top corner; the emblem in cream thread."""
+        m = tile_margin(n)
+        s = n - 2 * m
+
+        def P(u, v):
+            return f"{num(m + u * s)},{num(m + v * s)}"
+        outline = (f"M{P(0.07, 0.03)} H{num(m + 0.93 * s)} Q{P(0.96, 0.03)} {P(0.96, 0.06)} L{P(0.94, 0.66)} Q{P(0.94, 0.70)} {P(0.90, 0.725)} "
+                   f"L{P(0.54, 0.965)} Q{P(0.50, 0.99)} {P(0.46, 0.965)} L{P(0.10, 0.725)} Q{P(0.06, 0.70)} {P(0.06, 0.66)} "
+                   f"L{P(0.04, 0.06)} Q{P(0.04, 0.03)} {P(0.07, 0.03)} Z")
+        cx, cy = n / 2, m + s * 0.47
+        cream = "#F6ECD6"
+        d = emblem_at(d, n, cx, cy if n > 24 else n / 2 - 1, 0.50 if n <= 24 else 0.38)
+        if n <= 24:
+            de, be = paint_mono(d, n, i, cream)
+            fd, fb = thing(n, i, shape, outline, fill_rect(n, tone(c, L=0.44, chroma=1.05)) + be, cream)
+            return de + fd, fb
+        defs = (grad(f"oda{i}", 0, m, 0, m + s, ((0, tone(c, L=0.50, chroma=1.0), None), (1, tone(c, L=0.36, chroma=1.05), None)))
+                + radial(f"odb{i}", cx, cy, s * 0.42, ((0, "#FFFFFF", 0.20), (1, "#FFFFFF", 0))))
+        inner = fill_rect(n, f"url(#oda{i})")
+        if n >= 64:
+            t = max(2.5, s / 62)
+            defs += (f'<pattern id="odp{i}" patternUnits="userSpaceOnUse" width="{num(t)}" height="{num(t)}">'
+                     f'<path d="M{num(-t * 0.25)},{num(t * 0.25)} L{num(t * 0.25)},{num(-t * 0.25)} M0,{num(t)} L{num(t)},0 '
+                     f'M{num(t * 0.75)},{num(t * 1.25)} L{num(t * 1.25)},{num(t * 0.75)}" stroke="{tone(c, L=0.70, chroma=0.6)}" '
+                     f'stroke-opacity="0.55" stroke-width="{num(t * 0.30)}"/></pattern>')
+            gd, gb = grain(f"{i}d", n, seed_of(d), 0.40)
+            defs += gd
+            inner += fill_rect(n, f"url(#odp{i})") + gb
+        inner += fill_rect(n, f"url(#odb{i})")
+        hem = m + s * 0.135
+        inner += (f'<rect x="0" y="0" width="{n}" height="{num(hem)}" fill="#000000" fill-opacity="0.13"/>'
+                  f'<path d="M0,{num(hem)} H{n}" stroke="#000000" stroke-opacity="0.30" stroke-width="{num(max(1.0, n / 160))}"/>')
+        thread, sw = "#EBA43C", max(1.0, n / 120)
+        dash = f'{num(s * 0.034)} {num(s * 0.020)}'
+        if n >= 48:
+            for k in ((0.905, 0.855) if n >= 64 else (0.88,)):
+                tr = f"translate({num(n / 2 * (1 - k))} {num((m + s * 0.50) * (1 - k))}) scale({k})"
+                inner += (f'<path d="{outline}" transform="{tr}" fill="none" stroke="{thread}" stroke-width="{num(sw / k)}" '
+                          f'stroke-dasharray="{dash}" stroke-linecap="round"/>')
+            inner += (f'<path d="M{P(0.10, 0.095)} H{num(m + 0.90 * s)}" stroke="{thread}" stroke-width="{num(sw)}" '
+                      f'stroke-dasharray="{dash}" stroke-linecap="round"/>')
+            defs += (f'<radialGradient id="odr{i}" cx="0.35" cy="0.35" r="0.75"><stop offset="0" stop-color="#F7CE93"/>'
+                     f'<stop offset="1" stop-color="#9A5A22"/></radialGradient>')
+            for u in (0.115, 0.885):
+                inner += (f'<circle cx="{num(m + u * s)}" cy="{num(m + 0.082 * s)}" r="{num(s * 0.030)}" fill="url(#odr{i})" '
+                          f'stroke="#5A3413" stroke-width="{num(max(0.6, n / 256))}"/>')
+        de, be = paint_mono(d, n, i, cream, shadow=("#000000", 0.45))
+        fd, fb = thing(n, i, shape, outline, inner + be, cream)
+        return defs + de + fd, fb
+
+    def rendered(view, flat):
+        """A style whose icons are Blender's picture of the object from 32 px (emblem_3d.py, the
+        object spanning 95 % of it) and the flat drawing below, or where there is no picture."""
+        def style(n, c, d, i, shape="folder"):
+            uri = view_render(view, d.get("icon", ""), c) if n >= 32 else None
+            if uri is None:
+                return flat(n, c, d, i, shape)
+            body = f'<image href="{uri}" x="0" y="0" width="{n}" height="{n}"/>' + marks(n, shape, tone(c, L=0.80, chroma=1.1))
+            return lifted(n, i, body, 0.38)
+        return style
+
     return {
-        "clapper": ("clapperboard: bar striped in the color and black, black slate with screws, chalk emblem", style_clapper),
+        "clapper": ("clapperboard: bar striped in black and in a gradient across three hues of the color, "
+                    "black slate with screws, chalk emblem", style_clapper),
+        "ticket3d": ("admission ticket rendered in 3D by Blender from 32 px: card of the color, notches, "
+                     "perforated stub, emblem printed in a deep tone", rendered("ticket", flat_ticket)),
+        "denim3d": ("jeans back pocket rendered in 3D by Blender from 32 px: cloth dyed in the color, orange "
+                    "stitches, copper rivets, emblem embroidered in cream", rendered("denim", flat_denim)),
     }

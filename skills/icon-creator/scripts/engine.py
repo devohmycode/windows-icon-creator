@@ -199,7 +199,7 @@ def has_resvg() -> bool:
 
 def renderer(mode: str | None = None) -> str:
     """Resolves the SVG rendering backend: 'resvg' or 'browser'. 'auto' is the browser: resvg
-    renders some styles differently (generated textures, a file's folded corner in synthwave)
+    renders some styles differently (generated textures, some files' folded corners)
     and was slower than a warm browser on this skill's icons, so it is used only when asked."""
     choice = (mode or os.environ.get(RENDERER_ENV) or "auto").strip().lower()
     if choice not in RENDERERS:

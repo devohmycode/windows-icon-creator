@@ -21,11 +21,11 @@ drive; on a tile or a file, as wide as the zone and half the icon high. Start a 
 Full example: `assets/emblems/text/` (grid master, patterns 16-24, overrides 32-256).
 
 - **shape** = the silhouette. **details** = what stands out from it: knocked out (the face
-  shows through) in single-color styles, laid in white in the `fluent` style. The `details`
+  shows through) in single-color styles, laid in white by `paint_color` (a gradient emblem). The `details`
   group may be empty (lines of text or a beamed note have no details, their shapes are enough).
 - A stroke takes the color of its group; prefer filled shapes, which are sharper.
-- `data-box="x0 y0 x1 y1"` = tight box of the drawing in icon pixels. Only the gradient of the
-  `fluent` style uses it; without it, the zone is used. `--override` writes it for you.
+- `data-box="x0 y0 x1 y1"` = tight box of the drawing in icon pixels. Only the gradient of
+  `paint_color` uses it; without it, the zone is used. `--override` writes it for you.
 
 ## Emblem zones (pixels)
 | Size | Front panel (x, y) | Emblem zone | Note |

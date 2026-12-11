@@ -1,4 +1,5 @@
-"""3D emblems rendered by Blender for a style that sets them on its tile (captiva3d).
+"""3D emblems rendered by Blender for a style that sets them on its tile (captiva3d), and whole
+objects carrying the emblem for the styles drawn as an object (ticket3d, denim3d).
 
 For every drawn icon of the style (not one of its imported originals), the emblem's master is split
 into its silhouette and its details, and Blender renders it once per color: the silhouette in white
@@ -17,6 +18,10 @@ Usage:
                                                      a dark plinth): _source/blender/iso/
     python emblem_3d.py render coin3d                white plastic, the details cut through it
                                                      instead of inlaid: _source/blender/coin/
+    python emblem_3d.py render ticket3d              the whole object modeled and rendered with the
+    python emblem_3d.py render denim3d               emblem on it (blender_objects.py), in tones of
+                                                     the icon's color: _source/blender/ticket/,
+                                                     _source/blender/denim/
 Blender: the BLENDER environment variable, else the newest C:/Program Files/Blender Foundation/*.
 """
 import json
@@ -44,6 +49,20 @@ def accent_of(color: str) -> str:
 
 # styles whose renders use another view of the emblem, in their own folder
 VIEWS = {"isometric": "iso", "coin3d": "coin"}
+# styles rendered as a whole object carrying the emblem (blender_objects.py): style -> object and folder
+OBJECT_VIEWS = {"ticket3d": "ticket", "denim3d": "denim"}
+
+
+def object_colors(obj: str, color: str) -> dict:
+    """The tones an object takes from the icon's color."""
+    tones = {"main": tone(color, L=0.56, chroma=1.12), "deep": tone(color, L=0.42, chroma=1.15),
+             "light": tone(color, L=0.74, chroma=0.95), "pale": tone(color, L=0.66, chroma=0.6)}
+    if obj == "ticket":   # light card, the print in a deep tone
+        tones.update(deep=tone(color, L=0.28, chroma=1.0), light=tone(color, L=0.72, chroma=1.05))
+    if obj == "denim":    # the cloth's two threads
+        tones.update(main=tone(color, L=0.44, chroma=1.05), deep=tone(color, L=0.36, chroma=1.1),
+                     pale=tone(color, L=0.56, chroma=0.95))
+    return tones
 
 
 def render_path(emblem: str, color: str, view: str | None = None) -> Path:
@@ -98,7 +117,8 @@ def main() -> None:
     if "--root" in sys.argv[:-1]:
         ROOT = paths.set_root(paths.resolve_root(sys.argv[sys.argv.index("--root") + 1]))
         OUT = ROOT / "_source" / "blender"
-    view = VIEWS.get(style)
+    thing = OBJECT_VIEWS.get(style)
+    view = VIEWS.get(style) or thing
     only = set(sys.argv[sys.argv.index("--only") + 1].split(",")) if "--only" in sys.argv[:-1] else None
     series = json.loads((ROOT / "_source" / "series.json").read_text(encoding="utf-8"))
     originals = series.get("imports", {}).get(style, {}).get("icons", {})
@@ -125,6 +145,9 @@ def main() -> None:
         job = {"shape": str(shape), "details": str(details) if details else None, "out": str(out),
                "size": 512, "accent": accent_of(color),
                "shape_mat": mats.get("shape", "plastic"), "details_mat": mats.get("details", "accent")}
+        if thing:            # the whole object, in tones of the icon's color
+            job = {"object": thing, "shape": str(shape), "details": str(details) if details else None,
+                   "out": str(out), "size": 512, "colors": object_colors(thing, color)}
         if view == "coin":   # white plastic with its details cut through, the coin showing in them
             job.update(details_mode="cut")
         if view == "iso":
@@ -136,17 +159,17 @@ def main() -> None:
     if not jobs:
         return
     (OUT / view if view else OUT).mkdir(parents=True, exist_ok=True)
-    if not run_jobs(jobs, OUT / "jobs.json"):
+    if not run_jobs(jobs, OUT / "jobs.json", "blender_objects.py" if thing else "blender_emblems.py"):
         sys.exit(1)
 
 
-def run_jobs(jobs: list, job_file: Path) -> bool:
-    """Renders the jobs in one Blender run and reports each one; False if any failed or went
+def run_jobs(jobs: list, job_file: Path, script: str = "blender_emblems.py") -> bool:
+    """Renders the jobs in one Blender run of `script` and reports each one; False if any failed or went
     unreported. Blender prints an operator's error without ending its line (an SVG it cannot
     read), so a job's DONE or FAILED marker is looked for anywhere in the output, not only at the
     start of a line, and a job with no marker at all counts as failed."""
     job_file.write_text(json.dumps(jobs, indent=1), encoding="utf-8")
-    proc = subprocess.run([blender_exe(), "-b", "--factory-startup", "--python", str(HERE / "blender_emblems.py"),
+    proc = subprocess.run([blender_exe(), "-b", "--factory-startup", "--python", str(HERE / script),
                            "--", str(job_file)], capture_output=True, text=True, encoding="utf-8", errors="replace")
     text = proc.stdout.replace("DONE ", "\nDONE ").replace("FAILED ", "\nFAILED ")
     lines = text.splitlines()
