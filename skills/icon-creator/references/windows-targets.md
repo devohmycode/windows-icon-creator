@@ -14,7 +14,7 @@ pwsh -NoProfile -File $S/apply_icons.ps1 status                                 
 pwsh -NoProfile -File $S/apply_icons.ps1 reapply                                # after app updates
 pwsh -NoProfile -File $S/apply_icons.ps1 remove -Kind filetype -Target .pdf     # or remove -All
 pwsh -NoProfile -File $S/apply_icons.ps1 styles                                 # style folders and their icon counts
-pwsh -NoProfile -File $S/apply_icons.ps1 apply -Kind folder -Target D:/Games -Icon Games -Style tinted
+pwsh -NoProfile -File $S/apply_icons.ps1 apply -Kind folder -Target D:/Games -Icon Games -Style flat
 pwsh -NoProfile -File $S/apply_icons.ps1 apply -Batch items.json                # [{kind, target, icon, force}], one run
 ```
 - **Icon names** resolve to `Icones/<style>/<Name>.ico`: the style is `-Style`, else the main style of
@@ -26,7 +26,7 @@ pwsh -NoProfile -File $S/apply_icons.ps1 apply -Batch items.json                
 - **`-Batch`**: one item failing gets `status: failed` and an `error`; the others go on. Results come in the order of
   the items.
 - **`serve`**: one PowerShell answers many requests, read from standard input one JSON object per line
-  (`{"action": "targets", "kind": "program", "style": "tinted"}`: the parameters in camelCase, `items` for a
+  (`{"action": "targets", "kind": "program", "style": "flat"}`: the parameters in camelCase, `items` for a
   batch, `refresh: true` to read the file-type tables again); each answer is one JSON line, as `-Json` gives
   it; the loop ends when the input closes. Starting PowerShell and the script costs about 2 s; in a running
   one, a request costs 10 ms (status, icons, drives, system objects) to 1.5 s (programs: every shortcut is

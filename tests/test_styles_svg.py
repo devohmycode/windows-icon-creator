@@ -23,7 +23,7 @@ class TestStylesSvg(unittest.TestCase):
         cls._tmp = tempfile.TemporaryDirectory()
         cls.root = Path(cls._tmp.name)
         (cls.root / "_source").mkdir(parents=True, exist_ok=True)
-        (cls.root / "_source" / "series.json").write_text('{"style": "tinted", "icons": {}}', encoding="utf-8")
+        (cls.root / "_source" / "series.json").write_text('{"style": "obsidian", "icons": {}}', encoding="utf-8")
         paths.set_root(cls.root)
         cls.emblem = folder_icons.find_emblem(cls.root, "text")
 
@@ -63,6 +63,28 @@ class TestStylesSvg(unittest.TestCase):
                     _, _, top, bottom, *_ = folder_icons.FILE_GEOMETRY[n]
                     self.assertEqual((top, bottom), (m, n - m))
 
+    def test_folder_styles_keep_the_folder_shape(self):
+        self.assertEqual(folder_icons.FOLDER_STYLES, {"fluentfold", "pocket", "dunes", "bokeh"})
+        for style in folder_icons.FOLDER_STYLES:
+            with self.subTest(style=style):
+                folder = folder_icons.icon_svg(48, style, "#3E63DD", self.emblem, "folder", "Text")
+                tile = folder_icons.icon_svg(48, style, "#3E63DD", self.emblem, "tile", "Text")
+                self.assertIn(f'd="{folder_icons.back_path(48, geo=(1, 47, 3, 8, 14, 45, 18, 23, 4, 9))}"', folder)
+                self.assertNotIn('id="foc-48"', tile)
+        other = folder_icons.icon_svg(48, "flat", "#3E63DD", self.emblem, "folder", "Text")
+        self.assertEqual(other, folder_icons.icon_svg(48, "flat", "#3E63DD", self.emblem, "tile", "Text"))
+
+    def test_object_styles_fall_back_to_the_flat_drawing_without_a_render(self):
+        import emblem_3d
+        self.assertEqual(emblem_3d.OBJECT_VIEWS, {"ticket3d": "ticket", "denim3d": "denim"})
+        for style, thing in emblem_3d.OBJECT_VIEWS.items():
+            with self.subTest(style=style):
+                self.assertEqual(set(emblem_3d.object_colors(thing, "#3E63DD")), {"main", "deep", "light", "pale"})
+                svg = folder_icons.icon_svg(48, style, "#3E63DD", self.emblem, "file", "Text")
+                self.assertNotIn("<image", svg)          # no Blender picture in this empty series
+                self.assertIn('id="obc-48"', svg)        # the flat object, clipped to its outline
+        self.assertTrue((SCRIPTS / "blender_objects.py").exists())
+
     def test_hue_sweeps_draw_three_masked_layers(self):
         import styles_hues
         for style in styles_hues.SWEEPS:
@@ -84,7 +106,7 @@ class TestStylesSvg(unittest.TestCase):
                 for px in (16, 20, 24):
                     self.assertIn(px, emb.pixels, f"{name} missing {px} px pattern")
                 for size in (16, 48, 256):
-                    svg = folder_icons.icon_svg(size, "tinted", "#3E63DD", emb, "folder", name.title())
+                    svg = folder_icons.icon_svg(size, "flat", "#3E63DD", emb, "folder", name.title())
                     ET.fromstring(svg)
 
 

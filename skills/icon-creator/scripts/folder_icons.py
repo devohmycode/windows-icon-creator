@@ -14,7 +14,7 @@ ICON_CREATOR_ROOT, else the current folder or its Icons/ sub-folder when they ho
                                                                build a prototype to show the user first
                                                                (nothing in the series changes)
     python <skill>/scripts/folder_icons.py Text --compare      sheet of the icon in every style
-    python <skill>/scripts/folder_icons.py --style glass       switch the whole series to a style
+    python <skill>/scripts/folder_icons.py --style flat        switch the whole series to a style
     python <skill>/scripts/folder_icons.py --styles            list the styles
     python <skill>/scripts/folder_icons.py --new-emblem note   start an emblem from the template
     python <skill>/scripts/folder_icons.py --fit note          shrink master.svg's viewBox to its drawing
@@ -544,71 +544,10 @@ def carrier(shape, n, i, d, light=None, flap=None, **materials):
 # A style is a function (n, color, drawing, ident, shape) -> (defs, body): it chooses the
 # materials, carrier() draws the folder or the other shape with them, a paint_* function the emblem.
 
-def style_tinted(n, c, d, i, shape="folder"):
-    df, bf, d = carrier(shape, n, i, d, back=(tone(c, L=0.53), tone(c, L=0.46)),
-                        paper=("#FFFFFF", tone(c, L=0.92, chroma=0.25)),
-                        front=(tone(c, L=0.68), tone(c, L=0.60)),
-                        highlight=tone(c, L=0.80, chroma=0.6) if n >= 32 else None,
-                        shade=(tone(c, L=0.50), 0.6), light=("#FFFFFF", None))
-    de, be = paint_mono(d, n, i, "#FFFFFF", shadow=(tone(c, L=0.30), 0.35))
-    return df + de, bf + be
-
-
-def style_engraved(n, c, d, i, shape="folder"):
-    """Tinted folder, slight relief and top highlight, engraved emblem: darker, light edge below."""
-    recess = tone(c, L=0.45)
-    df, bf, d = carrier(shape, n, i, d, back=(tone(c, L=0.55), tone(c, L=0.47)),
-                        front=(tone(c, L=0.71), tone(c, L=0.62)),
-                        highlight=tone(c, L=0.85, chroma=0.5) if n >= 32 else None,
-                        shade=(tone(c, L=0.52), 0.6), light=(recess, None))
-    if n >= 32 and not d["pixel"]:
-        dl, bl = paint_mono(d, n, f"{i}l", tone(c, L=0.82, chroma=0.5))
-        bl = f'<g transform="translate(0 {num(max(1.0, n / 128))})">{bl}</g>'
-        dm, bm = paint_mono(d, n, i, recess)
-        return df + dl + dm, bf + bl + bm
-    de, be = paint_mono(d, n, i, recess)
-    return df + de, bf + be
-
-
 def style_flat(n, c, d, i, shape="folder"):
     ink = tone(c, L=0.34)
     df, bf, d = carrier(shape, n, i, d, back=tone(c, L=0.48), front=tone(c, L=0.62), light=(ink, None))
     de, be = paint_mono(d, n, i, ink)
-    return df + de, bf + be
-
-
-def style_glass(n, c, d, i, shape="folder"):
-    # Saturated mid-tone glass: a milky glass washed out on light wallpapers, a deep one vanished on
-    # the dark Explorer background; lightness 0.40-0.50 holds on white, beige and dark backgrounds.
-    back = (tone(c, L=0.50), tone(c, L=0.40))
-    paper = ("#FFFFFF", "#E6EAF0")
-    if n >= 32:
-        # a softer edge below 64 px keeps at least half of the icon at 3:1 on a white background
-        df, bf, d = carrier(shape, n, i, d, back=back, paper=paper, highlight="#FFFFFF", light=("#FFFFFF", None),
-                            glass={"veil": (0.14, 0.04), "blur": max(1.0, n / 36),
-                                   "edge": 0.5 if n >= 64 else 0.3})
-    else:
-        df, bf, d = carrier(shape, n, i, d, back=back, paper=paper, light=("#FFFFFF", None),
-                            front=(mix(tone(c, L=0.48), "#FFFFFF", 0.16), mix(tone(c, L=0.42), "#FFFFFF", 0.06)))
-    de, be = paint_mono(d, n, i, "#FFFFFF", shadow=(tone(c, L=0.20), 0.5))
-    return df + de, bf + be
-
-
-def style_outline(n, c, d, i, shape="folder"):
-    line = tone(c, L=0.50)
-    df, bf, d = carrier(shape, n, i, d, back=tone(c, L=0.92, chroma=0.35),
-                        front=("#FFFFFF", tone(c, L=0.965, chroma=0.2)),
-                        stroke=(line, STROKE_WIDTH[n]), light=(line, None))
-    de, be = paint_mono(d, n, i, line)
-    return df + de, bf + be
-
-
-def style_neon(n, c, d, i, shape="folder"):
-    neon, glyph = tone(c, L=0.66, chroma=1.6), tone(c, L=0.76, chroma=1.6)
-    df, bf, d = carrier(shape, n, i, d, back=("#2C2E40", "#202133"), front=("#36395A", "#272A42"),
-                        highlight="#4A4E72" if n >= 32 else None, stroke=(neon, STROKE_WIDTH[n]),
-                        stroke_glow=(neon, 0.7) if n >= 48 else None, light=(glyph, neon))
-    de, be = paint_mono(d, n, i, glyph, glow=(neon, 0.9))
     return df + de, bf + be
 
 
@@ -649,22 +588,7 @@ def style_obsidian(n, c, d, i, shape="folder"):
     return df + de, bf + be
 
 
-def style_fluent(n, c, d, i, shape="folder"):
-    top, bottom = (tone(c, dL=0.08), tone(c, dL=-0.11)) if n >= 32 else (tone(c, dL=0.04), tone(c, dL=-0.05))
-    df, bf, d = carrier(shape, n, i, d, back=("#F5B640", "#DE9820"), paper=("#FFFFFF", "#E2E7EE"),
-                        front=("#FFDC70", "#FBBF3D"), highlight="#FFF4C9" if n >= 32 else None,
-                        shade=("#E09A24", 0.55), light=(bottom, None))
-    de, be = paint_color(d, n, i, top, bottom, "#FFFFFF", shadow="#8A4E00")
-    return df + de, bf + be
-
-
-# ── More styles: sticker, vivid, retro, brutalist, duotone, clear, aqua, clay, skeuo ──────
-
-def hued(c, dh, L=None, chroma=1.0):
-    """The color turned by dh degrees of hue (OKLCH), lightness set (L), chroma multiplied."""
-    l0, c0, h0 = oklch(c)
-    return from_oklch(L if L is not None else l0, c0 * chroma, h0 + dh)
-
+# ── brutalist, and helpers the other modules share ───────────────────────────────
 
 def rgba(color, alpha):
     r, g, b = (round(v * 255) for v in hex_rgb(color))
@@ -692,41 +616,6 @@ def filtered(fid, content, primitives, height="120%"):
             f'color-interpolation-filters="sRGB">{primitives}</filter>', f'<g filter="url(#{fid})">{content}</g>')
 
 
-STICKER_RIM = {16: 1, 20: 1, 24: 1, 32: 1, 40: 2, 48: 2, 64: 2, 96: 3, 256: 8}
-
-
-def style_sticker(n, c, d, i, shape="folder"):
-    """Die-cut sticker: flat bold colors, white emblem, a white rim along the whole silhouette
-    (its outer pixels: nothing pokes out of the cell), lifted by a soft shadow from 48 px."""
-    df, bf, d = carrier(shape, n, i, d, back=tone(c, L=0.47, chroma=1.1), front=tone(c, L=0.59, chroma=1.1),
-                        light=("#FFFFFF", None))
-    de, be = paint_mono(d, n, i, "#FFFFFF")
-    prims = (f'<feMorphology in="SourceAlpha" operator="erode" radius="{STICKER_RIM[n]}" result="core"/>'
-             f'<feComposite in="SourceGraphic" in2="core" operator="in" result="art"/>'
-             f'<feFlood flood-color="#FFFFFF"/><feComposite in2="SourceAlpha" operator="in" result="rim"/>')
-    if n >= 48:
-        prims += (f'<feGaussianBlur in="SourceAlpha" stdDeviation="{num(n / 64)}"/><feOffset dy="{num(n / 64)}" result="b"/>'
-                  f'<feFlood flood-color="#000000" flood-opacity="0.28"/><feComposite in2="b" operator="in" result="lift"/>'
-                  f'<feMerge><feMergeNode in="lift"/><feMergeNode in="rim"/><feMergeNode in="art"/></feMerge>')
-    else:
-        prims += '<feMerge><feMergeNode in="rim"/><feMergeNode in="art"/></feMerge>'
-    fd, fb = filtered(f"stk{i}", bf + be, prims, "125%")
-    return df + de + fd, fb
-
-
-def style_vivid(n, c, d, i, shape="folder"):
-    """Vivid gradient (after Microsoft 365, 2025): the face sweeps across two neighboring hues,
-    lighter at the top left, deeper at the bottom right; white emblem."""
-    grad = (f'<linearGradient id="vivid{i}" x1="0" y1="0" x2="{n}" y2="{n}" gradientUnits="userSpaceOnUse">'
-            f'<stop offset="0" stop-color="{hued(c, -28, L=0.66, chroma=1.25)}"/>'
-            f'<stop offset="1" stop-color="{hued(c, 28, L=0.50, chroma=1.3)}"/></linearGradient>')
-    df, bf, d = carrier(shape, n, i, d, back=(hued(c, 10, L=0.50, chroma=1.2), hued(c, 34, L=0.40, chroma=1.3)),
-                        paper=("#FFFFFF", hued(c, -20, L=0.93, chroma=0.3)), front=f"url(#vivid{i})",
-                        highlight=rgba("#FFFFFF", 0.45) if n >= 32 else None, light=("#FFFFFF", None))
-    de, be = paint_mono(d, n, i, "#FFFFFF", shadow=(hued(c, 28, L=0.25), 0.35))
-    return grad + df + de, bf + be
-
-
 BRUTAL_STROKE = {16: 1, 20: 1, 24: 1, 32: 2, 40: 2, 48: 2, 64: 3, 96: 4, 256: 10}
 BRUTAL_INK = "#141414"
 
@@ -745,201 +634,6 @@ def style_brutalist(n, c, d, i, shape="folder"):
                                            f'<feFlood flood-color="{BRUTAL_INK}"/><feComposite in2="off" operator="in" result="s"/>'
                                            f'<feMerge><feMergeNode in="s"/><feMergeNode in="SourceGraphic"/></feMerge>')
     return df + de + fd, fb
-
-
-def style_duotone(n, c, d, i, shape="folder"):
-    """Duotone: one hue at two strengths, a pale body and the emblem in the full color."""
-    full = tone(c, L=0.58, chroma=1.25)
-    df, bf, d = carrier(shape, n, i, d, back=mix(full, "#FFFFFF", 0.52), front=mix(full, "#FFFFFF", 0.74),
-                        light=(full, None))
-    de, be = paint_mono(d, n, i, full)
-    return df + de, bf + be
-
-
-def style_clear(n, c, d, i, shape="folder"):
-    """Clear glass (after Liquid Glass's clear look): an almost transparent body that lets the
-    background through, a bright rim and a reflection at the top left, the emblem in the color."""
-    full = tone(c, L=0.64, chroma=1.3)
-    l, r, top, bottom, _ = face_of(shape, n)
-    spec = (f'<linearGradient id="spec{i}" x1="{l}" y1="{top}" x2="{num(l + (r - l) * 0.6)}" '
-            f'y2="{num(top + (bottom - top) * 0.8)}" gradientUnits="userSpaceOnUse">'
-            f'<stop offset="0" stop-color="#FFFFFF" stop-opacity="0.55"/><stop offset="1" stop-color="#FFFFFF" '
-            f'stop-opacity="0"/></linearGradient>')
-    df, bf, d = carrier(shape, n, i, d, back=rgba(full, 0.42), front=rgba("#FFFFFF", 0.14),
-                        stroke=(rgba("#FFFFFF", 0.8), STROKE_WIDTH[n]), light=(full, None))
-    if n >= 24:
-        bf += f'<g clip-path="url(#clip{i})"><rect width="{n}" height="{n}" fill="url(#spec{i})"/></g>'
-    de, be = paint_mono(d, n, i, full, shadow=(tone(c, L=0.25), 0.35))
-    return spec + df + de, bf + be
-
-
-def style_aqua(n, c, d, i, shape="folder"):
-    """Glossy Aqua (the 2000s): a saturated candy gradient, a large white gloss over the top half
-    of the face, a light line at its bottom, white emblem with a shadow."""
-    l, r, top, bottom, _ = face_of(shape, n)
-    h = bottom - top
-    gloss = (f'<linearGradient id="gloss{i}" x1="0" y1="{top}" x2="0" y2="{num(top + h * 0.5)}" '
-             f'gradientUnits="userSpaceOnUse"><stop offset="0" stop-color="#FFFFFF" stop-opacity="0.75"/>'
-             f'<stop offset="1" stop-color="#FFFFFF" stop-opacity="0.08"/></linearGradient>')
-    df, bf, d = carrier(shape, n, i, d, back=(tone(c, L=0.52, chroma=1.3), tone(c, L=0.38, chroma=1.3)),
-                        paper=("#FFFFFF", "#DDE3EA"), front=(tone(c, L=0.74, chroma=1.2), tone(c, L=0.46, chroma=1.35)),
-                        shade=(tone(c, L=0.82, chroma=0.9), 0.6) if n >= 32 else None, light=("#FFFFFF", None))
-    if n >= 24:
-        inset = max(1, round(n / 32))
-        bf += (f'<g clip-path="url(#clip{i})"><rect x="{l + inset}" y="{top + inset}" width="{r - l - 2 * inset}" '
-               f'height="{num(h * 0.48)}" rx="{num(max(1.0, h * 0.2))}" fill="url(#gloss{i})"/></g>')
-    de, be = paint_mono(d, n, i, "#FFFFFF", shadow=(tone(c, L=0.22), 0.45))
-    return gloss + df + de, bf + be
-
-
-def _puffy(fid, n, light, dark):
-    """Filter: soft inner light along the top and left edges, inner shade along the bottom and
-    right ones (light, dark = their opacities)."""
-    s, o = num(n / 32), num(n / 48)
-    return filtered(fid, "", (
-        f'<feComponentTransfer in="SourceAlpha" result="inv"><feFuncA type="table" tableValues="1 0"/></feComponentTransfer>'
-        f'<feGaussianBlur in="inv" stdDeviation="{s}" result="blur"/>'
-        f'<feOffset in="blur" dx="{o}" dy="{o}" result="d1"/><feFlood flood-color="#FFFFFF" flood-opacity="{light}"/>'
-        f'<feComposite in2="d1" operator="in"/><feComposite in2="SourceAlpha" operator="in" result="hi"/>'
-        f'<feOffset in="blur" dx="-{o}" dy="-{o}" result="d2"/><feFlood flood-color="#000000" flood-opacity="{dark}"/>'
-        f'<feComposite in2="d2" operator="in"/><feComposite in2="SourceAlpha" operator="in" result="lo"/>'
-        f'<feMerge><feMergeNode in="SourceGraphic"/><feMergeNode in="hi"/><feMergeNode in="lo"/></feMerge>'))[0]
-
-
-def style_clay(n, c, d, i, shape="folder"):
-    """Soft 3D ("clay"): matte rounded volumes, inner light at the top left and shade at the bottom
-    right, a soft contact shadow, a puffy white emblem; flat below 40 px."""
-    df, bf, d = carrier(shape, n, i, d, back=(tone(c, L=0.60, chroma=0.95), tone(c, L=0.52, chroma=0.95)),
-                        front=(tone(c, L=0.70, chroma=0.9), tone(c, L=0.60, chroma=0.95)), light=("#FFFFFF", None))
-    de, be = paint_mono(d, n, i, "#FFFFFF")
-    if n < 40 or d["pixel"]:
-        return df + de, bf + be
-    defs = df + de + _puffy(f"claybody{i}", n, 0.55, 0.22) + _puffy(f"clayglyph{i}", n, 0, 0.3)
-    fd, body = filtered(f"claydrop{i}", f'<g filter="url(#claybody{i})">{bf}</g><g filter="url(#clayglyph{i})">{be}</g>',
-                        f'<feDropShadow dx="0" dy="{num(n / 40)}" stdDeviation="{num(n / 36)}" '
-                        f'flood-color="#000000" flood-opacity="0.25"/>', "130%")
-    return defs + fd, body
-
-
-def style_skeuo(n, c, d, i, shape="folder"):
-    """Modern skeuomorphism (after macOS Big Sur): realistic gradients, paper inside the folder, a
-    bright top edge, an embossed emblem (darker, light edge below), a soft shadow from 48 px."""
-    df, bf, d = carrier(shape, n, i, d, back=(tone(c, L=0.66, chroma=0.9), tone(c, L=0.52, chroma=1.0)),
-                        paper=("#FFFFFF", "#E2E6EC"), front=(tone(c, L=0.84, chroma=0.75), tone(c, L=0.68, chroma=0.95)),
-                        highlight=rgba("#FFFFFF", 0.85) if n >= 24 else None, shade=(tone(c, L=0.56), 0.5),
-                        light=(tone(c, L=0.45, chroma=1.1), None))
-    ink = tone(c, L=0.52, chroma=1.1)
-    if n >= 32 and not d["pixel"]:
-        dl, bl = paint_mono(d, n, f"{i}l", rgba("#FFFFFF", 0.75))
-        bl = f'<g transform="translate(0 {num(max(1.0, n / 128))})">{bl}</g>'
-        dm, bm = paint_mono(d, n, i, ink)
-        defs, body = df + dl + dm, bf + bl + bm
-    else:
-        de, be = paint_mono(d, n, i, ink)
-        defs, body = df + de, bf + be
-    if n >= 48:
-        fd, body = filtered(f"skdrop{i}", body, f'<feDropShadow dx="0" dy="{num(n / 64)}" stdDeviation="{num(n / 48)}" '
-                                               f'flood-color="#000000" flood-opacity="0.3"/>', "130%")
-        defs += fd
-    return defs, body
-
-
-# Retro pixel art: each size is drawn at a base size with whole pixels, then enlarged by a whole
-# factor (icon_svg), so that every pixel of the base becomes a square block.
-# size: base, factor, margin
-RETRO_BASE = {16: (16, 1, 0), 20: (20, 1, 0), 24: (24, 1, 0), 32: (16, 2, 0), 40: (20, 2, 0),
-              48: (24, 2, 0), 64: (20, 3, 2), 96: (24, 4, 0), 256: (24, 10, 8)}
-
-
-def _in_round_rect(x, y, l, t, r, b, rad):
-    if not (l <= x < r and t <= y < b):
-        return False
-    cx, cy = min(max(x, l + rad), r - rad), min(max(y, t + rad), b - rad)
-    return (x - cx) ** 2 + (y - cy) ** 2 <= rad ** 2 + 1e-9
-
-
-def _retro_masks(shape, b):
-    """Pixels (sets of (x, y), tested at their centers) of the back, the face and the folded
-    corner of a shape at b px."""
-    back, face, flap = set(), set(), set()
-    for y in range(b):
-        for x in range(b):
-            px, py = x + 0.5, y + 0.5
-            if shape == "folder":
-                l, r, tab_top, back_top, front_top, bottom, a, bb, rad, _ = GEOMETRY[b]
-                edge = a + (bb - a) * min(1.0, max(0.0, (py - tab_top) / max(1e-9, back_top - tab_top)))
-                tab = py < back_top + rad and _in_round_rect(px, py, l, tab_top, edge, bottom, min(rad, back_top - tab_top))
-                if tab or _in_round_rect(px, py, l, back_top, r, bottom, rad):
-                    back.add((x, y))
-                if _in_round_rect(px, py, l, front_top, r, bottom, rad):
-                    face.add((x, y))
-            elif shape in ("tile", "drive"):
-                if shape == "tile":
-                    m, lip, rad = TILE_GEOMETRY[b]
-                    l, r, top, bottom = m, b - m, m, b - m
-                else:
-                    top, bottom, lip, rad, _ = DRIVE_GEOMETRY[b]
-                    l, r = tile_margin(b), b - tile_margin(b)
-                if _in_round_rect(px, py, l, top, r, bottom, rad):
-                    back.add((x, y))
-                if _in_round_rect(px, py, l, top + lip, r, bottom, rad):
-                    face.add((x, y))
-            else:
-                l, r, top, bottom, lip, fold, rad = FILE_GEOMETRY[b]
-                cut = px > r - fold + (py - top)   # beyond the fold's diagonal
-                if not cut and _in_round_rect(px, py, l, top, r, bottom, rad if py > top + fold else 0):
-                    back.add((x, y))
-                    if py >= top + lip:
-                        face.add((x, y))
-                if px >= r - fold and py < top + fold and not cut:
-                    flap.add((x, y))
-    return back, face, flap
-
-
-def style_retro(n, c, d, i, shape="folder"):
-    """Retro pixel art (after Windows 95): whole pixels, a dark outline, a small palette, a bevel
-    (light at the top left, dark at the bottom right), the emblem in the outline color with white
-    details. Drawn at the base size: icon_svg enlarges it (RETRO_BASE)."""
-    back, face, flap = _retro_masks(shape, n)
-    shape_px = back | face | flap
-    ink, dark, mid, light = (tone(c, L=0.24, chroma=0.9), tone(c, L=0.50, chroma=1.1),
-                             tone(c, L=0.68, chroma=1.05), tone(c, L=0.84, chroma=0.8))
-    colors = {}
-    for x, y in shape_px:
-        if any((x + dx, y + dy) not in shape_px for dx, dy in ((-1, 0), (1, 0), (0, -1), (0, 1))):
-            colors[(x, y)] = ink
-        elif (x, y) in flap:
-            colors[(x, y)] = light
-        elif (x, y) in face:
-            if (x, y - 1) not in face:
-                colors[(x, y)] = ink            # the top edge of the face
-            elif (x - 1, y) not in face or (x - 2, y) not in face or (x, y - 2) not in face:
-                colors[(x, y)] = light          # bevel, lit from the top left
-            elif (x + 1, y) not in face or (x, y + 1) not in face:
-                colors[(x, y)] = dark           # bevel, in the shade at the bottom right
-            else:
-                colors[(x, y)] = mid
-        else:
-            colors[(x, y)] = dark
-    rows = []
-    for y in range(n):
-        x = 0
-        while x < n:
-            color = colors.get((x, y))
-            end = x + 1
-            while color and end < n and colors.get((end, y)) == color:
-                end += 1
-            if color:
-                rows.append(f'<rect x="{x}" y="{y}" width="{end - x}" height="1" fill="{color}"/>')
-            x = end
-    if shape == "drive":
-        lx, ly, side = DRIVE_GEOMETRY[n][4]
-        rows.append(f'<rect x="{lx}" y="{ly}" width="{side}" height="{side}" fill="{tone(c, L=0.86, chroma=1.3)}"/>')
-    if shape != "folder":
-        d = centered(d, n, face_of(shape, n)[4])
-    glyph = _within(d["transform"], f'<g fill="{ink}" color="{ink}">{d["shape"]}</g>'
-                                    f'<g fill="#FFFFFF" color="#FFFFFF">{d["details"]}</g>')
-    return "", "".join(rows) + glyph
 
 
 # ── Candidate styles, proposed for comparison, not part of the series yet ────────────
@@ -1031,23 +725,9 @@ def style_slab(n, c, d, i, shape="folder"):
 
 
 STYLES = {
-    "tinted": ("folder tinted with the color, white knocked-out emblem", style_tinted),
-    "engraved": ("tinted folder in slight relief, tone-on-tone engraved emblem", style_engraved),
     "flat": ("flat fills, no gradient or effect, tone-on-tone emblem", style_flat),
-    "glass": ("frosted glass front over a colored back, white emblem", style_glass),
-    "outline": ("colored outline, light fills, emblem in the color", style_outline),
-    "neon": ("dark folder, glowing outline and emblem", style_neon),
     "obsidian": ("charcoal and black glossy folder, luminous emblem in the color", style_obsidian),
-    "fluent": ("Windows 11 yellow folder, colored emblem", style_fluent),
-    "sticker": ("die-cut sticker: flat colors, white rim along the silhouette, white emblem", style_sticker),
-    "vivid": ("gradient across two neighboring hues, white emblem", style_vivid),
-    "retro": ("pixel art after Windows 95: whole pixels at every size, dark outline, bevel", style_retro),
     "brutalist": ("thick black outline, flat bright fills, black emblem, hard offset shadow", style_brutalist),
-    "duotone": ("one hue at two strengths: pale body, emblem in the full color", style_duotone),
-    "clear": ("clear glass: see-through body, bright rim and reflection, emblem in the color", style_clear),
-    "aqua": ("glossy candy of the 2000s: saturated gradient, large white gloss, white emblem", style_aqua),
-    "clay": ("soft 3D: matte puffy volumes, inner light and shade, contact shadow", style_clay),
-    "skeuo": ("modern skeuomorphism after Big Sur: realistic gradients, paper, embossed emblem", style_skeuo),
     "ink": ("one near-black ink for the series, paper emblem, category color as a rule", style_ink),
     "ruled": ("cream paper ruled in dark ink, category color as a band, ink emblem", style_ruled),
     "imprint": ("cream paper, emblem stamped in the category color with a shifted second pass", style_imprint),
@@ -1056,10 +736,7 @@ STYLES = {
     "slab": ("category color held dark for light wallpapers, cut side edge", style_slab),
 }
 
-# Styles drawn at a base size and enlarged by a whole factor (pixel art): style -> RETRO_BASE-like table
-PIXEL_BASE = {"retro": RETRO_BASE}
-
-# Seven material styles (papercut, enamel, chrome, holo, halftone, lowpoly, patch) live in their
+# The material style lowpoly lives in its
 # own module; they use this module's helpers, passed as its namespace.
 import styles_material  # noqa: E402
 STYLES.update(styles_material.make(globals()))
@@ -1079,17 +756,21 @@ DRAWING_SIZE = dict(styles_craft.DRAWING_SIZE)
 # round styles (badge, button, coin, orb): a disc for every icon, files and drives keep a mark
 import styles_round  # noqa: E402
 STYLES.update(styles_round.make(globals()))
-# advanced styles (liquidglass, mica, vitrail, dotmatrix, neumorph, origami, aurora, comic, marble, watercolor,
-# carbon, glitch, synthwave, sketch, guilloche, pcb): transparency, generated textures
+# advanced styles (vitrail, dotmatrix, neumorph, origami, comic, watercolor, carbon, glitch, sketch,
+# pcb, onyx, sapphire): generated textures, light effects, the looks of two application icons
 import styles_advanced  # noqa: E402
 STYLES.update(styles_advanced.make(globals()))
-# graphic styles (artdeco, graffiti, longshadow, linocut, ukiyo, stamp): looks of posters and prints
+# graphic styles (artdeco, longshadow, linocut, ukiyo, stamp): looks of posters and prints
 import styles_graphic  # noqa: E402
 STYLES.update(styles_graphic.make(globals()))
 # object styles (clapper): the tile drawn as a real object, a clapperboard
 import styles_objects  # noqa: E402
 STYLES.update(styles_objects.make(globals()))
-# hue sweeps: twelve styles draw the color across three neighboring hues (after every registration)
+# folder styles (fluentfold, pocket): the only ones that draw an icon meant for a folder as a folder
+import styles_folders  # noqa: E402
+STYLES.update(styles_folders.make(globals()))
+FOLDER_STYLES = frozenset(styles_folders.NAMES)
+# hue sweeps: eight styles draw the color across three neighboring hues (after every registration)
 import styles_hues  # noqa: E402
 styles_hues.apply(STYLES, globals())
 
@@ -1097,21 +778,15 @@ styles_hues.apply(STYLES, globals())
 def icon_svg(n: int, style: str, color: str, emb: Emblem, shape: str = "folder", name: str = "") -> str:
     """One size of an icon: the style draws the shape (folder, tile, file or drive) and the emblem.
     The drawing carries the icon's name (d["icon"]) for styles that look something up per icon.
-    No style draws a folder any more: an icon meant for a folder (shape "folder", the default)
-    is drawn as an application tile, the emblem alone on the style's tile."""
-    if shape == "folder":
+    An icon meant for a folder (shape "folder", the default) is drawn as an application tile, the
+    emblem alone on the style's tile, except in the styles of FOLDER_STYLES, which draw a folder."""
+    if shape == "folder" and style not in FOLDER_STYLES:
         shape = "tile"
-    base = PIXEL_BASE.get(style, {}).get(n)
-    if base:   # pixel art: drawn at the base size, every pixel enlarged into a square block
-        b, k, m = base
-        defs, content = STYLES[style][1](b, color, {**emb.drawing(b, shape), "icon": name}, f"-{n}", shape)
-        content = f'<g transform="translate({m} {m}) scale({k})" shape-rendering="crispEdges">{content}</g>'
-    else:
-        d = {**emb.drawing(DRAWING_SIZE.get(style, {}).get(n, n), shape), "icon": name}
-        inner = INNER_SIZE.get(style, {}).get(n)
-        if inner and shape != "tile":   # the shape's own drawing at the smaller size, for the style to set on its tile
-            d = {**d, "inner": emb.drawing(inner[0], shape)}
-        defs, content = STYLES[style][1](n, color, d, f"-{n}", shape)
+    d = {**emb.drawing(DRAWING_SIZE.get(style, {}).get(n, n), shape), "icon": name}
+    inner = INNER_SIZE.get(style, {}).get(n)
+    if inner and shape != "tile":   # the shape's own drawing at the smaller size, for the style to set on its tile
+        d = {**d, "inner": emb.drawing(inner[0], shape)}
+    defs, content = STYLES[style][1](n, color, d, f"-{n}", shape)
     return (f'<svg xmlns="http://www.w3.org/2000/svg" width="{n}" height="{n}" viewBox="0 0 {n} {n}">'
             f'<defs>{defs}</defs>{content}</svg>')
 
@@ -1122,7 +797,7 @@ def load_series(root: Path) -> dict:
     f = root / "_source" / "series.json"
     if f.exists():
         return json.loads(f.read_text(encoding="utf-8"))
-    return {"style": "tinted", "sizes": list(FOLDER_SIZES), "icons": {}}
+    return {"style": "obsidian", "sizes": list(FOLDER_SIZES), "icons": {}}
 
 
 def save_series(root: Path, series: dict) -> None:
@@ -1458,7 +1133,7 @@ def main() -> None:
     if a.list:
         series = load_series(root)
         folders = series.get("styles")
-        main_style = series.get("style", "tinted")
+        main_style = series.get("style", "obsidian")
         active_styles = folders or [main_style]
         items = []
         for name, entry in series.get("icons", {}).items():
@@ -1539,14 +1214,14 @@ def main() -> None:
         if not a.names:
             sys.exit("--prototype needs the names of the icons to try")
         import prototype
-        styles = a.prototype or [a.style or series.get("style", "tinted")]
+        styles = a.prototype or [a.style or series.get("style", "obsidian")]
         prototype.run(sys.modules[__name__], root, {n: series["icons"][n] for n in names}, styles,
                       series.get("sizes", list(FOLDER_SIZES)), open_it=not a.no_open)
         return
     if a.try_file:
         if len(names) != 1:
             sys.exit("--try works on one icon: give its name")
-        try_variants(root, names[0], series["icons"][names[0]], a.style or series.get("style", "tinted"), a.try_file)
+        try_variants(root, names[0], series["icons"][names[0]], a.style or series.get("style", "obsidian"), a.try_file)
         return
     if a.compare is not None:
         unknown = [s for s in a.compare if s not in STYLES]
@@ -1582,7 +1257,7 @@ def main() -> None:
         changed = True
     if changed:
         save_series(root, series)
-    style = series.get("style", "tinted")
+    style = series.get("style", "obsidian")
     build_icons(root, [(name, style, series["icons"][name], None, True) for name in names], sizes, force=a.force,
                 png=a.png)
 

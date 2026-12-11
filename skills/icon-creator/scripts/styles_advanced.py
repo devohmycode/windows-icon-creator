@@ -1,12 +1,11 @@
-"""Advanced styles: liquidglass, mica, vitrail, dotmatrix, neumorph, neumorphnight, origami, aurora,
-comic, marble, watercolor, carbon, glitch, synthwave, sketch, guilloche, pcb, and onyx and sapphire
+"""Advanced styles: vitrail, dotmatrix, neumorph, neumorphnight, origami, comic, watercolor, carbon,
+glitch, sketch, pcb, and onyx and sapphire
 (the looks of two application icons: a black satin tile with a silver emblem; a sapphire-blue tile
 with a frosted glass emblem and an orbit).
-Materials that rely on what the flat styles do not use: partial transparency (liquidglass, mica),
-generated textures and cells (mica's grain, vitrail's Voronoi glass, marble's veins, carbon's weave,
-watercolor's wash), a dot grid lit through the emblem (dotmatrix), double soft shadows (neumorph),
-faceted folds (origami), line work (sketch's hatching, guilloche's rosettes, pcb's traces) and
-light effects (aurora, glitch, synthwave), with comic's dot screen.
+Materials that rely on what the flat styles do not use: generated textures and cells (vitrail's
+Voronoi glass, carbon's weave, watercolor's wash), a dot grid lit through the emblem (dotmatrix),
+double soft shadows (neumorph), faceted folds (origami), line work (sketch's hatching, pcb's
+traces) and light effects (glitch), with comic's dot screen.
 Every icon is a rounded tile; folders and applications are the tile alone, a file has the tile's
 top-right corner cut off and folded down in front of it, a drive a small light at the bottom
 right. Effects are added from 32 px and dropped below, where they would only blur.
@@ -113,79 +112,6 @@ def make(ns: dict) -> dict:
 
     def fill_rect(n, fill, extra=""):
         return f'<rect x="-1" y="-1" width="{n + 2}" height="{n + 2}" fill="{fill}"{extra}/>'
-
-    # ── liquidglass ───────────────────────────────────────────────────────
-
-    def style_liquidglass(n, c, d, i, shape="folder"):
-        """Thick tinted glass, as iOS 26 draws it: the body of the color partly transparent (the
-        background shows through, more at the top), a bright rim lit at the top left, a specular
-        sheen across the top, the white emblem floating inside with colored fringes where the
-        glass bends the light."""
-        x, y, s, r = box(n)
-        d = emblem(d, n, shape)
-        if n <= 24:
-            defs = grad(f"avg{i}", 0, y, 0, y + s, ((0, tone(c, L=0.70, chroma=1.1), None), (1, tone(c, L=0.52, chroma=1.1), None)))
-            de, be = paint_mono(d, n, i, "#FFFFFF")
-            fd, fb = frame(n, i, shape, fill_rect(n, f"url(#avg{i})") + be, tone(c, L=0.88, chroma=0.5), "#FFFFFF")
-            return defs + de + fd, fb
-        e = max(1.0, n * 0.02)
-        defs = grad(f"avg{i}", 0, y, 0, y + s, ((0, tone(c, L=0.80, chroma=1.0), 0.50), (0.55, tone(c, L=0.62, chroma=1.15), 0.68),
-                                               (1, tone(c, L=0.46, chroma=1.2), 0.86)))
-        defs += grad(f"avr{i}", x, y, x + s, y + s, ((0, "#FFFFFF", 0.95), (0.35, "#FFFFFF", 0.15), (0.65, "#FFFFFF", 0.05),
-                                                     (1, "#FFFFFF", 0.55)))
-        defs += grad(f"avh{i}", 0, y, 0, y + s * 0.42, ((0, "#FFFFFF", 0.55), (1, "#FFFFFF", 0)))
-        inner = fill_rect(n, f"url(#avg{i})")
-        # light gathered at the bottom, as in a thick lens
-        defs += radial(f"avb{i}", n / 2, y + s * 1.05, s * 0.55, ((0, tone(c, L=0.92, chroma=0.7), 0.55), (1, tone(c, L=0.92), 0)))
-        inner += fill_rect(n, f"url(#avb{i})")
-        if n >= 48:
-            inner += (f'<path d="M{num(x + s * 0.10)},{num(y + s * 0.30)} Q{num(n / 2)},{num(y + s * 0.18)} {num(x + s * 0.90)},{num(y + s * 0.30)} '
-                      f'V{num(y + s * 0.08)} Q{num(n / 2)},{num(y - s * 0.02)} {num(x + s * 0.10)},{num(y + s * 0.08)} Z" fill="url(#avh{i})"/>')
-        o = n * 0.012
-        parts = ""
-        if n >= 48 and not d["pixel"]:
-            dc, bc = paint_mono(d, n, f"{i}c", "#7FE8FF")
-            dm, bm = paint_mono(d, n, f"{i}m", "#FF8AD8")
-            defs += dc + dm
-            parts += (f'<g transform="translate({num(-o)} 0)" opacity="0.55">{bc}</g>'
-                      f'<g transform="translate({num(o)} 0)" opacity="0.55">{bm}</g>')
-        de, be = paint_mono(d, n, i, "#FFFFFF")
-        fe, emb = drop(f"ave{i}", parts + be, n, n * 0.03, n * 0.03, 0.35, tone(c, L=0.25))
-        inner += emb
-        inner += f'<path d="{rounded(x + e / 2, y + e / 2, s - e, s - e, r - e / 2)}" fill="none" stroke="url(#avr{i})" stroke-width="{num(e)}"/>'
-        fd, fb = frame(n, i, shape, inner, rgba("#FFFFFF", 0.80), "#FFFFFF", 0.30)
-        return defs + de + fe + fd, fb
-
-    # ── mica ──────────────────────────────────────────────────────────────
-
-    def style_mica(n, c, d, i, shape="folder"):
-        """Windows 11's acrylic: a dark frosted tile tinted with the color, slightly transparent,
-        a fine grain, a glow of the color at the top left, a hairline of light along the top,
-        the emblem in a bright tone of the color."""
-        x, y, s, r = box(n)
-        d = emblem(d, n, shape)
-        base = mix(tone(c, L=0.30, chroma=0.55), "#202020", 0.35)
-        ink = tone(c, L=0.80, chroma=1.25)
-        if n <= 24:
-            de, be = paint_mono(d, n, i, ink)
-            fd, fb = frame(n, i, shape, fill_rect(n, base) + be, tone(c, L=0.55, chroma=0.8), ink)
-            return de + fd, fb
-        defs = radial(f"avg{i}", x + s * 0.18, y + s * 0.12, s * 0.95, ((0, tone(c, L=0.55, chroma=1.1), 0.55), (1, tone(c, L=0.40), 0)))
-        inner = fill_rect(n, base, ' fill-opacity="0.84"') + fill_rect(n, f"url(#avg{i})")
-        if n >= 48:
-            k = 256 / n
-            defs += (f'<filter id="avn{i}" x="0" y="0" width="100%" height="100%">'
-                     f'<feTurbulence type="fractalNoise" baseFrequency="{num(0.9 * min(1.0, k / 2.5))}" numOctaves="2" seed="7"/>'
-                     f'<feColorMatrix type="matrix" values="0 0 0 0 1  0 0 0 0 1  0 0 0 0 1  0.30 0 0 0 -0.10"/></filter>')
-            inner += f'<rect width="{n}" height="{n}" filter="url(#avn{i})" opacity="0.9"/>'
-        e = max(1.0, n / 128)
-        defs += grad(f"avr{i}", 0, y, 0, y + s * 0.5, ((0, "#FFFFFF", 0.38), (1, "#FFFFFF", 0.04)))
-        inner += f'<path d="{rounded(x + e / 2, y + e / 2, s - e, s - e, r - e / 2)}" fill="none" stroke="url(#avr{i})" stroke-width="{num(e)}"/>'
-        de, be = paint_mono(d, n, i, ink, glow=(ink, 0.35))
-        fe, be = drop(f"ave{i}", be, n, n * 0.012, n * 0.016, 0.40)
-        inner += be
-        fd, fb = frame(n, i, shape, inner, tone(c, L=0.62, chroma=0.8), ink, 0.35)
-        return defs + de + fe + fd, fb
 
     # ── vitrail ───────────────────────────────────────────────────────────
 
@@ -444,41 +370,6 @@ def make(ns: dict) -> dict:
         x, y, s, r = box(n, room)
         return f'<path d="{rounded(x + w / 2, y + w / 2, s - w, s - w, max(0.5, r - w / 2))}" fill="none" stroke="{color}" stroke-width="{num(w)}"/>'
 
-    # ── aurora ────────────────────────────────────────────────────────────
-
-    def style_aurora(n, c, d, i, shape="folder"):
-        """Northern lights: a night tile crossed by soft veils of the color and two neighboring
-        hues, a few stars, the emblem in glowing white."""
-        x, y, s, r = box(n)
-        d = emblem(d, n, shape)
-        H = hue_of(c)
-        top, bottom = from_oklch(0.17, 0.04, H + 40), from_oklch(0.26, 0.06, H)
-        defs = grad(f"avg{i}", 0, y, 0, y + s, ((0, top, None), (1, bottom, None)))
-        inner = fill_rect(n, f"url(#avg{i})")
-        if n <= 24:
-            inner += f'<rect x="0" y="{num(y + s * 0.55)}" width="{n}" height="{n}" fill="{from_oklch(0.55, 0.14, H)}" opacity="0.7"/>'
-            de, be = paint_mono(d, n, i, "#FFFFFF")
-            fd, fb = frame(n, i, shape, inner + be, from_oklch(0.80, 0.08, H), "#FFFFFF")
-            return defs + de + fd, fb
-        veils = ""
-        for k, dh in enumerate((-55, 0, 50)):
-            cx, cy = x + s * (0.22 + 0.28 * k), y + s * (0.30 + 0.17 * k)
-            veils += (f'<ellipse cx="{num(cx)}" cy="{num(cy)}" rx="{num(s * 0.62)}" ry="{num(s * 0.10)}" '
-                      f'transform="rotate({-28 + 12 * k} {num(cx)} {num(cy)})" fill="{from_oklch(0.74, 0.17, H + dh)}" opacity="0.75"/>')
-        fv, veils = filtered(f"avv{i}", veils, f'<feGaussianBlur stdDeviation="{num(s * 0.07)}"/>', "120%")
-        defs += fv.replace('x="-10%" y="-10%" width="120%"', 'x="-40%" y="-40%" width="180%"').replace('height="120%"', 'height="180%"')
-        inner += veils
-        if n >= 64:
-            sd = seed_of(d)
-            for k in range(9):
-                inner += (f'<circle cx="{num(x + s * (0.08 + 0.84 * _hash(sd, k, 7)))}" cy="{num(y + s * (0.06 + 0.40 * _hash(sd, k, 8)))}" '
-                          f'r="{num(n * (0.004 + 0.004 * _hash(sd, k, 9)))}" fill="#FFFFFF" opacity="0.8"/>')
-        de, be = paint_mono(d, n, i, "#FFFFFF", glow=(from_oklch(0.85, 0.12, H), 0.6))
-        fe, be = drop(f"ave{i}", be, n, n * 0.012, n * 0.02, 0.45)
-        inner += be
-        fd, fb = frame(n, i, shape, inner, from_oklch(0.80, 0.08, H), "#FFFFFF", 0.40)
-        return defs + de + fe + fd, fb
-
     # ── comic ─────────────────────────────────────────────────────────────
 
     def style_comic(n, c, d, i, shape="folder"):
@@ -510,43 +401,6 @@ def make(ns: dict) -> dict:
         inner += bg + be + border(n, ink, w)
         fd, fb = frame(n, i, shape, inner, "#FFF4B0", "#FFF4B0", 0.30)
         return defs + dg + de + fd, fb
-
-    # ── marble ────────────────────────────────────────────────────────────
-
-    def style_marble(n, c, d, i, shape="folder"):
-        """Veined marble tinted with the color, the emblem engraved into it and filled with gold."""
-        x, y, s, r = box(n)
-        d = emblem(d, n, shape)
-        base = mix("#F2EFEA", tone(c, L=0.86, chroma=0.6), 0.30)
-        gold = ("#FCEBA0", "#D9AE48", "#8F6A1C")
-        defs = grad(f"avo{i}", 0, 0, 0, n, ((0, gold[0], None), (0.5, gold[1], None), (1, gold[2], None)))
-        if n <= 24:
-            de, be = paint_mono(d, n, i, gold[2])
-            inner = fill_rect(n, base) + be + border(n, tone(c, L=0.70, chroma=0.4), 1)
-            fd, fb = frame(n, i, shape, inner, "#FFFFFF", gold[1], 0)
-            return defs + de + fd, fb
-        sd = seed_of(d) % 97
-        k = 256 / n
-        vein = tone(c, L=0.45, chroma=0.5)
-        defs += grad(f"avg{i}", x, y, x + s, y + s, ((0, "#FFFFFF", None), (1, base, None)))
-        # veins: thin bands of turbulence near one value, colored, softened
-        defs += (f'<filter id="avm{i}" x="0" y="0" width="100%" height="100%" color-interpolation-filters="sRGB">'
-                 f'<feTurbulence type="turbulence" baseFrequency="{num(0.010 * k)} {num(0.022 * k)}" numOctaves="4" seed="{sd}"/>'
-                 f'<feColorMatrix type="matrix" values="0 0 0 0 0  0 0 0 0 0  0 0 0 0 0  1 0 0 0 0"/>'
-                 f'<feComponentTransfer><feFuncA type="table" tableValues="0 0.9 0.15 0 0 0 0 0 0 0"/>'
-                 f'<feFuncR type="linear" slope="0" intercept="{num(int(vein[1:3], 16) / 255)}"/>'
-                 f'<feFuncG type="linear" slope="0" intercept="{num(int(vein[3:5], 16) / 255)}"/>'
-                 f'<feFuncB type="linear" slope="0" intercept="{num(int(vein[5:7], 16) / 255)}"/></feComponentTransfer>'
-                 f'<feGaussianBlur stdDeviation="{num(max(0.3, n / 300))}"/>'
-                 f'</filter>')
-        inner = fill_rect(n, f"url(#avg{i})") + f'<rect width="{n}" height="{n}" filter="url(#avm{i})" opacity="0.55"/>'
-        inner += f'<rect width="{n}" height="{n}" filter="url(#avn{i})"/>'
-        defs += noise(f"avn{i}", n, num(0.6 * min(1.0, k / 2)), 2, sd + 3, "0 0 0 0.10 -0.03")
-        de, be = paint_mono(d, n, i, f"url(#avo{i})")
-        fe, be = inset(f"ave{i}", be, max(0.6, n * 0.010), max(0.5, n * 0.008), 0.55, 0.5)
-        inner += be + border(n, rgba("#FFFFFF", 0.6), max(1.0, n / 96))
-        fd, fb = frame(n, i, shape, inner, "#FFFFFF", gold[1], 0.30)
-        return defs + de + fe + fd, fb
 
     # ── watercolor ────────────────────────────────────────────────────────
 
@@ -671,50 +525,6 @@ def make(ns: dict) -> dict:
         fd, fb = frame(n, i, shape, inner, "#FF2BD6", "#00F0FF", 0.40)
         return defs + fd, fb
 
-    # ── synthwave ─────────────────────────────────────────────────────────
-
-    def style_synthwave(n, c, d, i, shape="folder"):
-        """1980s synthwave: a night sky over a perspective grid in the color, a striped setting sun
-        behind the emblem, the emblem in chrome (sky above its middle, ground below)."""
-        x, y, s, r = box(n)
-        d = emblem(d, n, shape, 0.50)
-        H = hue_of(c)
-        line = tone(c, L=0.72, chroma=1.5)
-        sky = grad(f"avk{i}", 0, y, 0, y + s, ((0, "#140A33", None), (0.62, "#4A1663", None), (0.62, "#12082A", None), (1, "#1E0B3E", None)))
-        x0, y0, x1, y1 = pixel_box(d)
-        chrome = grad(f"avo{i}", 0, y0, 0, y1, ((0, "#FFFFFF", None), (0.48, "#8FD4FF", None), (0.50, "#3A1E5C", None), (0.75, "#C86BD8", None), (1, "#FFD6F5", None)))
-        if n <= 24:
-            de, be = paint_mono(d, n, i, "#FFFFFF")
-            inner = fill_rect(n, "url(#avk%s)" % i) + be
-            fd, fb = frame(n, i, shape, inner, line, line, 0)
-            return sky + de + fd, fb
-        hz = y + s * 0.62
-        defs = sky + chrome + grad(f"avu{i}", 0, y + s * 0.12, 0, hz, ((0, "#FFE27A", None), (1, "#FF3D9A", None)))
-        inner = fill_rect(n, f"url(#avk{i})")
-        R = s * 0.30
-        stripes = "".join(f'<rect x="0" y="{num(hz - R * (0.62 - 0.17 * k))}" width="{n}" height="{num(R * (0.04 + 0.025 * k))}" fill="#000000"/>'
-                          for k in range(4))
-        defs += (f'<mask id="avm{i}" maskUnits="userSpaceOnUse" x="0" y="0" width="{n}" height="{n}">'
-                 f'<rect width="{n}" height="{n}" fill="#FFFFFF"/>{stripes}<rect x="0" y="{num(hz)}" width="{n}" height="{n}" fill="#000000"/></mask>')
-        inner += f'<circle cx="{num(n / 2)}" cy="{num(hz - R * 0.25)}" r="{num(R)}" fill="url(#avu{i})" mask="url(#avm{i})"/>'
-        lw = max(0.6, n / 170)
-        grid = ""
-        for k in range(1, 7):
-            t = (k / 6) ** 1.8
-            grid += f'<line x1="0" y1="{num(hz + (y + s - hz) * t)}" x2="{n}" y2="{num(hz + (y + s - hz) * t)}"/>'
-        for k in range(-6, 7):
-            grid += f'<line x1="{num(n / 2 + k * s * 0.03)}" y1="{num(hz)}" x2="{num(n / 2 + k * s * 0.32)}" y2="{num(y + s)}"/>'
-        fg, grid = filtered(f"avl{i}", f'<g stroke="{line}" stroke-width="{num(lw)}">{grid}</g>',
-                            f'<feGaussianBlur stdDeviation="{num(lw * 1.5)}" result="b"/><feMerge><feMergeNode in="b"/><feMergeNode in="SourceGraphic"/></feMerge>')
-        defs += fg
-        inner += f'<line x1="0" y1="{num(hz)}" x2="{n}" y2="{num(hz)}" stroke="{line}" stroke-width="{num(lw * 1.5)}"/>' + grid
-        dg, bg = grown(d, n, f"{i}g", "#1A0830", max(0.6, n * 0.012))
-        de, be = paint_mono(d, n, i, f"url(#avo{i})")
-        fe, be = drop(f"ave{i}", bg + be, n, n * 0.012, n * 0.02, 0.5, "#FF3D9A")
-        inner += be
-        fd, fb = frame(n, i, shape, inner, line, line, 0.40)
-        return defs + dg + de + fe + fd, fb
-
     # ── sketch ────────────────────────────────────────────────────────────
 
     def style_sketch(n, c, d, i, shape="folder"):
@@ -751,56 +561,6 @@ def make(ns: dict) -> dict:
         defs += fb_
         inner += bb
         fd, fb = frame(n, i, shape, inner, "#FFFFFF", tone(c, L=0.55, chroma=1.2), 0.25)
-        return defs + fd, fb
-
-    # ── guilloche ─────────────────────────────────────────────────────────
-
-    def rosette(cx, cy, R, rr, dd, steps=900, turns=None):
-        """A hypotrochoid of the unit circle (R = 1) scaled to radius R: the guilloche curve."""
-        frac = rr
-        turns = turns or 1
-        pts = []
-        q = (1 - frac) / frac
-        for k in range(steps + 1):
-            t = 2 * math.pi * turns * k / steps
-            u = (1 - frac) * math.cos(t) + dd * math.cos(q * t)
-            v = (1 - frac) * math.sin(t) - dd * math.sin(q * t)
-            pts.append((cx + u * R / (1 - frac + dd), cy + v * R / (1 - frac + dd)))
-        return "M" + " L".join(f"{num(a)},{num(b)}" for a, b in pts)
-
-    def style_guilloche(n, c, d, i, shape="folder"):
-        """A banknote: tinted security paper with guilloche rosettes in the color, a double frame,
-        the emblem engraved in line hatching inside a solid outline."""
-        x, y, s, r = box(n)
-        d = emblem(d, n, shape, 0.50)
-        paper = mix("#F3EEDC", tone(c, L=0.90, chroma=0.6), 0.35)
-        ink = tone(c, L=0.32, chroma=0.9)
-        if n <= 24:
-            de, be = paint_mono(d, n, i, ink)
-            fd, fb = frame(n, i, shape, fill_rect(n, paper) + be + border(n, ink, 1), "#FFFFFF", ink, 0)
-            return de + fd, fb
-        line = tone(c, L=0.60, chroma=0.9)
-        lw = max(0.35, n / 400)
-        inner = fill_rect(n, paper)
-        if n >= 64:
-            g = (rosette(n / 2, n / 2, s * 0.47, 3 / 11, 0.42, 1400, 3)
-                 + rosette(n / 2, n / 2, s * 0.40, 2 / 9, 0.30, 1200, 2))
-            inner += f'<path d="{g}" fill="none" stroke="{line}" stroke-width="{num(lw)}" opacity="0.75"/>'
-        e = max(1.0, n / 90)
-        inner += border(n, ink, e) + f'<path d="{rounded(x + e * 3, y + e * 3, s - e * 6, s - e * 6, max(0.5, r - e * 3))}" fill="none" stroke="{ink}" stroke-width="{num(e * 0.5)}"/>'
-        dp = max(1.4, n / 70)
-        defs = (f'<pattern id="avh{i}" patternUnits="userSpaceOnUse" width="{n}" height="{num(dp)}">'
-                f'<rect width="{n}" height="{num(dp * 0.5)}" fill="{ink}"/></pattern>')
-        dm, mid = mask_of(d, n, f"{i}h")
-        dr, br = ring(d, n, f"{i}r", ink, 0)
-        do_, bo = paint_mono(d, n, f"{i}o", paper)
-        fo, bo = filtered(f"avk{i}", bo, f'<feMorphology in="SourceGraphic" operator="dilate" radius="{num(n * 0.022)}"/>', "130%")
-        de2, be2 = paint_mono(d, n, f"{i}e", ink)
-        fe2, be2 = filtered(f"avj{i}", be2, f'<feMorphology in="SourceGraphic" operator="erode" radius="{num(max(0.5, n / 160))}" result="in"/>'
-                                            f'<feComposite in="SourceGraphic" in2="in" operator="out"/>', "130%")
-        defs += dm + do_ + fo + de2 + fe2
-        inner += bo + f'<g mask="url(#{mid})"><rect width="{n}" height="{n}" fill="url(#avh{i})"/></g>' + be2
-        fd, fb = frame(n, i, shape, inner, "#FFFFFF", ink, 0.25)
         return defs + fd, fb
 
     # ── pcb ───────────────────────────────────────────────────────────────
@@ -971,24 +731,17 @@ def make(ns: dict) -> dict:
                  "the series", style_onyx),
         "sapphire": ("after the WSM app icon: sapphire-blue tile, frosted two-tone glass emblem, cyan orbit, "
                      "one look for the series", style_sapphire),
-        "liquidglass": ("thick tinted glass as iOS 26 draws it: partly transparent, a bright rim, white emblem "
-                        "with colored fringes", style_liquidglass),
-        "mica": ("Windows 11 acrylic: a dark frosted tile tinted with the color, fine grain, bright emblem", style_mica),
         "vitrail": ("stained glass: pieces of colored glass in black lead, the emblem in pale amber glass", style_vitrail),
         "dotmatrix": ("LED dot-matrix display: the emblem lit dot by dot on a black panel", style_dotmatrix),
         "neumorph": ("soft UI on the beige desktop: the tile in the background's color raised by two soft "
                      "shadows, the emblem pressed in", neumorph("neumorph")),
         "neumorphnight": ("soft UI on the dark File Explorer", neumorph("neumorphnight")),
         "origami": ("folded paper: a creased sheet, the emblem folded in four facets of the color", style_origami),
-        "aurora": ("northern lights: veils of the color on a night tile, glowing white emblem", style_aurora),
         "comic": ("comic-book panel: thick black outline, flat color, dot-screen shadow, burst behind "
                   "the emblem", style_comic),
-        "marble": ("veined marble tinted with the color, the emblem engraved and gilded", style_marble),
         "watercolor": ("a watercolor wash on grained paper, the emblem left white", style_watercolor),
         "carbon": ("woven carbon fiber, a rim of the color, brushed aluminium emblem", style_carbon),
         "glitch": ("cyberpunk glitch: neon emblem split into channels, shifted slices, scanlines", style_glitch),
-        "synthwave": ("1980s synthwave: striped sun, perspective grid in the color, chrome emblem", style_synthwave),
         "sketch": ("pencil sketch on paper: trembling outline, hatching, a light wash of the color", style_sketch),
-        "guilloche": ("banknote: guilloche rosettes, double frame, the emblem engraved in hatching", style_guilloche),
         "pcb": ("printed circuit board: solder mask of the color, traces and pads, gold emblem", style_pcb),
     }

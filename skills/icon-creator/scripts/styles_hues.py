@@ -1,4 +1,4 @@
-"""Hue sweeps: twelve styles draw the icon's color across three neighboring hues instead of one.
+"""Hue sweeps: eight styles draw the icon's color across three neighboring hues instead of one.
 
 A swept style is drawn three times, in the color turned -spread, 0 and +spread degrees of hue
 (OKLCH; lightness raised by `lift` at the start and lowered by it at the end, so the sweep goes
@@ -18,15 +18,11 @@ folder_icons applies the sweeps with apply(STYLES, globals()), once every style 
 # style: (direction as x1, y1, x2, y2 on the unit square, spread in degrees, lift)
 SWEEPS = {
     "linocut": ((0, 0, 1, 1), 55, 0.04),      # a rainbow roll across the block
-    "guilloche": ((0, 0, 1, 0), 70, 0.0),     # iris printing, left to right
     "watercolor": ((0, 0, 1, 1), 40, 0.04),   # wet-in-wet: one pigment bleeding into the next
-    "graffiti": ((0, 0, 0, 1), 45, 0.04),     # a spray fade from the top down
     "lowpoly": ((0, 0, 1, 1), 40, 0.05),      # triangles along a gradient
     "longshadow": ((0, 0, 1, 1), 35, 0.06),   # flat 2.0: light at the top left, deep at the bottom right
-    "neon": ((0, 0, 1, 0), 50, 0.0),          # a tube turning from one hue to the next
     "dotmatrix": ((0, 0, 1, 0), 50, 0.0),     # colored LEDs across the panel
     "ukiyo": ((0, 0, 0, 1), 55, 0.0),         # bokashi: the sky graded over two hues
-    "mica": ((0, 0, 1, 1), 40, 0.03),         # the acrylic's tint drifting across the tile
     "artdeco": ((0, 1, 0, 0), 55, 0.0),       # a dusk: the lacquer changing hue from the bottom up
     "obsidian": ((0, 0, 1, 1), 40, 0.04),     # the luminous emblem
 }

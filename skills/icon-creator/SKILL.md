@@ -107,8 +107,8 @@ and `ico_tool.py board` use, instead of a guessed wallpaper.
 ```
 <skills folder>/icon-creator/
 ├── scripts/     folder_icons.py, engine.py, styles_material.py, styles_captiva.py,
-│                styles_squircle.py, styles_craft.py, styles_round.py, styles_advanced.py, styles_graphic.py, styles_objects.py, styles_hues.py, themes.py, theme_from_source.py, theme_import.py,
-│                theme_tile.py, theme_plate.py, style_clone.py, clone_measure.py, emblem_3d.py,
+│                styles_squircle.py, styles_craft.py, styles_round.py, styles_advanced.py, styles_graphic.py, styles_objects.py, styles_folders.py, styles_hues.py, themes.py, theme_from_source.py, theme_import.py,
+│                theme_tile.py, theme_plate.py, style_clone.py, clone_measure.py, emblem_3d.py, blender_emblems.py, blender_objects.py,
 │                logo_fetch.py, import_glyph.py, mono_logo.py,
 │                legibility.py, ico_tool.py, prototype.py, environment.py, paths.py,
 │                doctor.ps1, env_probe.ps1, extract_icon.ps1, apply_icons.ps1, apply_folder_icon.ps1,
@@ -141,18 +141,19 @@ emblem.
 
 `series.json`:
 ```json
-{"style": "obsidian", "styles": ["obsidian", "tinted", "retro"],
+{"style": "obsidian", "styles": ["obsidian", "flat", "brutalist"],
  "sizes": [16, 20, 24, 32, 40, 48, 64, 96, 256],
  "icons": {"Text": {"emblem": "text", "color": "#3E63DD", "shape": "file"},
            "Notes": {"emblem": "text", "color": "#30A46C"}}}
 ```
 `shape` is what carries the emblem: `folder` when absent (an icon for a folder), `tile` (an
 application, a shortcut, a system object such as the recycle bin), `file` (a file type), `drive`
-(a drive). No style draws a folder shape: an icon for a folder is drawn as a tile, the emblem
-alone on the style's tile, as an application (`icon_svg` in folder_icons.py, for every style).
+(a drive). An icon for a folder is drawn as a tile, the emblem alone on the style's tile, as an
+application (`icon_svg` in folder_icons.py), except in the folder styles `fluentfold`, `pocket`,
+`dunes` and `bokeh` (`FOLDER_STYLES`), which draw it as a folder.
 
 `styles` (optional) produces the series in several styles, one folder each (`obsidian/Text.ico`,
-`tinted/Text.ico`…): every build fills every folder. `style` is the main one: its previews and
+`flat/Text.ico`…): every build fills every folder. `style` is the main one: its previews and
 SVGs go to `_source/<Name>/`; the other styles get no sheet (look at them with `ico_tool.py
 review` or `board`). Without `styles`, the icons sit at the root in the `style`.
 
@@ -171,12 +172,12 @@ From the icons folder (or with `--root`; see Roots and scopes):
 | First build of a new icon (adds it to the series; the emblem must exist) | `python $S/folder_icons.py Text --emblem text --color "#3E63DD" --shape file` (no `--shape`: an icon for a folder, drawn as a tile) |
 | Show a prototype before building or applying | `python $S/folder_icons.py Text --prototype` (one style: a PNG sheet; several icons or styles: an HTML page; `--no-open` writes without opening) |
 | Compare the styles for an icon | `python $S/folder_icons.py Text --compare` → `_source/Text/styles.png` |
-| Switch the whole series to a style (no style folders) | `python $S/folder_icons.py --style glass` |
-| Produce the series in several styles, one folder each | `python $S/folder_icons.py --style-folders all` (or `obsidian,tinted,retro`; records the list, builds nothing), then `folder_icons.py`; `--style tinted` builds only that folder |
+| Switch the whole series to a style (no style folders) | `python $S/folder_icons.py --style flat` |
+| Produce the series in several styles, one folder each | `python $S/folder_icons.py --style-folders all` (or `obsidian,flat,brutalist`; records the list, builds nothing), then `folder_icons.py`; `--style flat` builds only that folder |
 | Find a brand or application logo on the web | `python $S/logo_fetch.py search firefox` → refs; `… get simpleicons:firefoxbrowser --name Firefox --art captivamono` prints the plan and exits 3; rerun with `--yes` once the user agreed |
 | Take some icons of a style from a free icon theme (downloaded with the user's consent) | `imports.<style>` in series.json: `theme` (its folder of `NxN/` pictures), `license`, `source`, `icons` (Name → picture path without .png); `python $S/theme_import.py check captiva` lists them; `folder_icons.py` then converts those pictures instead of drawing; `art` and `art_sources` put downloaded illustrations on a style's tile |
 | Recover the common tile of such a theme, to draw the other icons on it | `python $S/theme_tile.py build captiva` (median of the theme's pictures, per size); `theme_tile.py sheet captiva` shows it in a few colors |
-| Render emblems in 3D with Blender (captiva3d, coin3d, isometric) | `python $S/emblem_3d.py render captiva3d` (only missing renders; `--force` redoes them; `--only Name,Name` limits them): `_source/blender/<emblem>-<RRGGBB>.png` (`render coin3d` → `_source/blender/coin/`, details cut through; `render isometric` → `_source/blender/iso/`, on a plinth), then build the style. Stroke emblems cannot be rendered (coin3d draws them flat). Blender: `BLENDER` or the newest install. `emblem.json` `materials`: `{"shape": "metal", "details": "accent"}` |
+| Render emblems in 3D with Blender (captiva3d, coin3d, isometric), or whole objects carrying the emblem (ticket3d, denim3d) | `python $S/emblem_3d.py render captiva3d` (only missing renders; `--force` redoes them; `--only Name,Name` limits them): `_source/blender/<emblem>-<RRGGBB>.png` (`render coin3d` → `_source/blender/coin/`, details cut through; `render isometric` → `_source/blender/iso/`, on a plinth; `render ticket3d` → `_source/blender/ticket/` and `render denim3d` → `_source/blender/denim/`, the whole object modeled by `blender_objects.py`, about 2 s a picture), then build the style. Stroke emblems cannot be rendered (coin3d, ticket3d and denim3d draw them flat). Blender: `BLENDER` or the newest install. `emblem.json` `materials`: `{"shape": "metal", "details": "accent"}` |
 | Turn colored SVG logos into one-color pictograms (see "Monochrome pictograms from colored logos") | `python $S/mono_logo.py --batch <folder> _source/logos-mono --check` |
 | Draw files or drives of a style as the emblem alone, without the shape behind it (folders always are) | `imports.<style>.bare` in series.json: the shapes drawn alone; then rebuild only those icons: `folder_icons.py Games Music … --style <style>` |
 | Keep the `accent` and `coinaccent` styles in the Windows accent color (an .ico never recolors itself) | `python $S/accent_sync.py` rebuilds `accent/` and `coinaccent/` when the accent changed (`--force`, `--status`); `--watch` rebuilds a few seconds after each change; `--install` starts the watcher at logon (Startup shortcut, no window), `--uninstall` removes it. ~2 min for 2 × 139 icons; record in `_source/accent_state.json` |
@@ -196,7 +197,7 @@ From the icons folder (or with `--root`; see Roots and scopes):
 | Sheet, content of an .ico | `python $S/ico_tool.py sheet X.ico` · `python $S/ico_tool.py inspect X.ico` |
 | Apply to a folder / remove | `pwsh -NoProfile -File $S/apply_folder_icon.ps1 -Folder "D:/Projects" -Icon "<full path>/Projects.ico"` · `… -Remove` |
 | Apply to a folder, program (its shortcuts), file type, drive or system object; recorded, reversible | `pwsh -NoProfile -File $S/apply_icons.ps1 apply -Kind filetype -Target .pdf -Icon FilePdf` (`-WhatIf` first) · `… remove -Kind filetype -Target .pdf` · `… remove -All` |
-| Candidate targets with a suggested icon · what is applied · apply again after app updates or moved icons | `… apply_icons.ps1 targets -Kind program` (`folder`, `filetype`, `drive`, `system`) · `… status` · `… reapply` (`-Style tinted`: icons of that style folder; `-Batch items.json`: several targets in one run; `-Json`: output for a front end) |
+| Candidate targets with a suggested icon · what is applied · apply again after app updates or moved icons | `… apply_icons.ps1 targets -Kind program` (`folder`, `filetype`, `drive`, `system`) · `… status` · `… reapply` (`-Style flat`: icons of that style folder; `-Batch items.json`: several targets in one run; `-Json`: output for a front end) |
 
 ## Workflow
 
@@ -285,7 +286,8 @@ hand.
   work. The smaller the icon, the more the defining detail is enlarged and the rest removed.
 - **Fill the canvas.** Application icons fill their cell; next to them on the desktop, a folder
   drawn with the margins of the Windows folder icon (54 % of the cell) looked small and pale,
-  so folder shapes were dropped altogether: folders get tiles, and every style's tile spans
+  so folders get tiles (a folder shape only in the folder styles `fluentfold`, `pocket`, `dunes`
+  and `bokeh`, as wide as the tile), and every style's tile spans
   95 % of the cell, as application icons do (`engine.tile_margin`: 1 px of margin from 16 to
   48 px, 2 px at 64 and 96, 6 px at 256).
 - **Judge it where it lives.** Look at the 48 px image on the user's real backgrounds: desktop
@@ -378,7 +380,7 @@ knowledge about drawing belongs in the references instead, in English.
 - **Rendering**: headless Edge or Chrome (2D-packed sheets, 4x supersampling up to 64 px and 2x
   above, temporary profile, transparent background, forced sRGB), or optional `resvg-py`
   (`doctor.ps1 -Install resvg`, used only with `--renderer resvg` or `ICON_CREATOR_RENDERER=resvg`:
-  it renders generated textures and synthwave's file corner differently, and was slower than a
+  it renders generated textures and some files' folded corners differently, and was slower than a
   warm browser). Edge's launcher can return at once (exit code 0) and write the
   screenshot a few seconds later from a background process: the engine waits for the file
   (`_wait_for_image`), up to 60 s.

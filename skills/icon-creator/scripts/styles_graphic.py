@@ -1,7 +1,6 @@
-"""Graphic styles: artdeco, graffiti, longshadow, linocut, ukiyo, stamp.
+"""Graphic styles: artdeco, longshadow, linocut, ukiyo, stamp.
 Looks taken from posters and prints rather than from materials: an art deco lacquer panel with a
-sunburst and gold lines, a stencil sprayed on a brick wall (overspray, runs of paint), flat design
-with a long shadow, a linocut (carved halo, gouge marks, ragged ink), a Japanese woodblock print
+sunburst and gold lines, flat design with a long shadow, a linocut (carved halo, gouge marks, ragged ink), a Japanese woodblock print
 (graded sky, sun, rows of waves) and a postage stamp (perforated edges, engraved panel, postmark).
 Every icon is a tile, as in styles_advanced: folders and applications are the tile alone, a file
 has the tile's top-right corner cut off and folded down in front of it, a drive a small light at
@@ -216,75 +215,6 @@ def make(ns: dict) -> dict:
         fd, fb = frame(n, i, shape, inner, gold[1], gold[0], 0.40, ratio=ratio)
         return defs + dk + de + fe + fs + fd, fb
 
-    # ── graffiti ──────────────────────────────────────────────────────────
-
-    def style_graffiti(n, c, d, i, shape="folder"):
-        """A stencil sprayed on a dark brick wall: the emblem in a bright paint of the color
-        over a white first coat, a mist of overspray around it, a few runs of paint below."""
-        x, y, s, r = box(n)
-        d = emblem(d, n, shape, 0.52)
-        paint, white = tone(c, L=0.72, chroma=1.45), "#F4F1EA"
-        if n <= 24:
-            de, be = paint_mono(d, n, i, paint)
-            fd, fb = frame(n, i, shape, fill_rect(n, "#3A3836") + be, "#77736E", paint, 0)
-            return de + fd, fb
-        sd, k_ = seed_of(d) % 97, 256 / n
-        defs = grad(f"cdg{i}", x, y, x + s, y + s, ((0, "#4A4541", None), (1, "#2B2826", None)))
-        f1, stains = noise(f"cdn{i}", n, 0.012 * k_, 3, sd, "0 0 0 0.5 -0.2")
-        f2, grain = noise(f"cdm{i}", n, 0.8 * min(1.0, k_ / 2), 2, sd + 5, "0 0 0 0.5 -0.17", "#000000")
-        defs += f1 + f2
-        inner = fill_rect(n, f"url(#cdg{i})")
-        if n >= 48:   # courses of bricks: mortar lines, a few bricks lighter or darker
-            rows = 9 if n >= 96 else (7 if n >= 64 else 5)
-            bh = s / rows
-            bl = bh * 2.3
-            mortar = tint = ""
-            for row in range(rows + 1):
-                yy = y + row * bh
-                mortar += f"M{num(x)},{num(yy)} H{num(x + s)} "
-                xx, col = x - (row % 2) * bl / 2, 0
-                while xx < x + s:
-                    if xx > x:
-                        mortar += f"M{num(xx)},{num(yy)} V{num(yy + bh)} "
-                    h = _hash(sd, row * 31 + col, 61)
-                    if n >= 64 and h > 0.55:
-                        tint += (f'<rect x="{num(xx)}" y="{num(yy)}" width="{num(bl)}" height="{num(bh)}" '
-                                 f'fill="{"#FFFFFF" if h > 0.8 else "#000000"}" opacity="{num(0.05 + 0.12 * abs(h - 0.8))}"/>')
-                    xx, col = xx + bl, col + 1
-            inner += tint + (f'<path d="{mortar}" fill="none" stroke="#756F69" stroke-opacity="0.6" '
-                             f'stroke-width="{num(max(0.6, n / 170))}"/>')
-        inner += stains + grain
-        do, bo = paint_mono(d, n, f"{i}o", "#FFFFFF")
-        fo, bo = fx(f"cdo{i}", n, bo,
-                    f'<feMorphology in="SourceAlpha" operator="dilate" radius="{num(n * 0.02)}"/>'
-                    f'<feGaussianBlur stdDeviation="{num(n * 0.045)}" result="soft"/>'
-                    f'<feTurbulence type="fractalNoise" baseFrequency="{num(min(0.9, 0.36 * k_))}" numOctaves="1" seed="{sd + 2}"/>'
-                    f'<feColorMatrix type="matrix" values="0 0 0 0 0  0 0 0 0 0  0 0 0 0 0  3.4 0 0 0 -1.2" result="sp"/>'
-                    f'<feComposite in="soft" in2="sp" operator="in" result="spray"/>'
-                    f'<feFlood flood-color="{paint}" flood-opacity="0.85"/><feComposite in2="spray" operator="in"/>')
-        x0, y0, x1, y1 = pixel_box(d)
-        dd, bd = paint_mono(d, n, f"{i}d", "#FFFFFF")
-        sm, cur = smear(0, 1, n * 0.20, 0.5)
-        fr, bd = fx(f"cdq{i}", n, bd, sm + f'<feFlood flood-color="{paint}"/><feComposite in2="{cur}" operator="in"/>')
-        cols = ""
-        for j in range(4 if n >= 64 else 2):
-            px = x0 + (x1 - x0) * (0.12 + 0.76 * _hash(sd, j, 41))
-            wj = max(1.0, n * (0.016 + 0.012 * _hash(sd, j, 42)))
-            cols += (f'<rect x="{num(px - wj / 2)}" y="{num(y0)}" width="{num(wj)}" '
-                     f'height="{num(y1 - y0 + n * (0.05 + 0.12 * _hash(sd, j, 43)))}"/>')
-        defs += f'<clipPath id="cdc{i}">{cols}</clipPath>'
-        fu, drips = fx(f"cdu{i}", n, f'<g clip-path="url(#cdc{i})">{bd}</g>',
-                       f'<feGaussianBlur stdDeviation="{num(n * 0.005)}"/>'
-                       f'<feComponentTransfer><feFuncA type="linear" slope="8" intercept="-3.2"/></feComponentTransfer>')
-        o = max(0.8, n * 0.013)
-        dw, bw = paint_mono(d, n, f"{i}w", white)
-        de, be = paint_mono(d, n, i, paint)
-        fe, coat = wobble(f"cde{i}", n, f'<g transform="translate({num(-o)} {num(-o)})">{bw}</g>' + drips + be,
-                          0.06 * k_, n * 0.008, sd + 1)
-        inner += bo + coat
-        fd, fb = frame(n, i, shape, inner, "#7C7873", paint, 0.40)
-        return defs + do + fo + dd + fr + fu + dw + de + fe + fd, fb
-
     # ── longshadow ────────────────────────────────────────────────────────
 
     def style_longshadow(n, c, d, i, shape="folder"):
@@ -465,7 +395,6 @@ def make(ns: dict) -> dict:
 
     return {
         "artdeco": ("art deco lacquer: sunburst, double gold frame, bevelled gold emblem", style_artdeco),
-        "graffiti": ("stencil sprayed on a dark brick wall: bright paint, overspray, runs of paint", style_graffiti),
         "longshadow": ("flat tile of the color, white emblem casting a long 45-degree shadow", style_longshadow),
         "linocut": ("linocut print: block inked in the color, black emblem in a carved halo, gouge marks", style_linocut),
         "ukiyo": ("Japanese woodblock print: graded sky, vermilion sun, waves of the color, ink emblem", style_ukiyo),

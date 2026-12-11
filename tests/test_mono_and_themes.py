@@ -78,7 +78,7 @@ class TestThemes(unittest.TestCase):
         themes.validate(spec, reserved=themes.builtin_styles())
 
     def test_validate_rejects_reserved_name(self):
-        spec = {"name": "tinted", "description": "Conflicts with built-in style"}
+        spec = {"name": "obsidian", "description": "Conflicts with built-in style"}
         with self.assertRaises(ValueError):
             themes.validate(spec, reserved=themes.builtin_styles())
 
