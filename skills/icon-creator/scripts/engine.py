@@ -34,6 +34,7 @@ except ImportError:
              f"  pwsh -NoProfile -File \"{HERE / 'doctor.ps1'}\"")
 
 FOLDER_SIZES = (16, 20, 24, 32, 40, 48, 64, 96, 256)
+TILE_SHARE = 0.95            # every style's tile spans 95 % of the cell, as application icons do
 APP_SIZES = (16, 20, 24, 30, 32, 36, 40, 48, 60, 64, 72, 80, 96, 256)
 SUPERSAMPLE = 4
 SUPERSAMPLE_LARGE = 2         # sizes > 64 px need 2x supersampling, fitting 4x more items per sheet
@@ -53,6 +54,18 @@ BROWSERS = (
 BROWSER_ENV = "ICON_CREATOR_BROWSER"
 RENDERER_ENV = "ICON_CREATOR_RENDERER"
 RENDERERS = ("auto", "resvg", "browser")
+
+
+def tile_margin(n: int) -> int:
+    """Margin in whole pixels on each side of the tile of an n px icon: the rest of TILE_SHARE,
+    at least 1 px (1 px from 16 to 48 px, 2 px at 64 and 96, 6 px at 256)."""
+    return max(1, round(n * (1 - TILE_SHARE) / 2))
+
+
+def tile_shadow(n: int) -> tuple:
+    """(offset down, blur) of a soft shadow under a tile that stays inside its margin."""
+    m = tile_margin(n)
+    return 0.4 * m, 0.35 * m
 
 
 def num(v: float) -> str:

@@ -26,10 +26,15 @@ def make(ns: dict) -> dict:
     paint_mono, tone, mix, rgba = ns["paint_mono"], ns["tone"], ns["mix"], ns["rgba"]
     filtered, num, pixel_box = ns["filtered"], ns["num"], ns["pixel_box"]
     oklch, from_oklch = ns["oklch"], ns["from_oklch"]
+    tile_margin, tile_shadow = ns["tile_margin"], ns["tile_shadow"]
     place = placer(ns)
 
-    def box(n, room=0.055, ratio=0.24):
-        m = max(1, round(n * 0.0625)) if n <= 24 else n * room
+    def box(n, room=None, ratio=0.24):
+        """The tile: 95 % of the cell (engine.tile_margin), unless a style asks for its own room."""
+        if room is None:
+            m = tile_margin(n)
+        else:
+            m = max(1, round(n * 0.0625)) if n <= 24 else n * room
         s = n - 2 * m
         return m, m, s, s * ratio
 
@@ -50,7 +55,7 @@ def make(ns: dict) -> dict:
         return (f'<radialGradient id="{ident}" cx="{num(cx)}" cy="{num(cy)}" r="{num(r)}" '
                 f'gradientUnits="userSpaceOnUse">{s}</radialGradient>')
 
-    def emblem(d, n, shape, share=EMBLEM, room=0.055):
+    def emblem(d, n, shape, share=EMBLEM, room=None):
         x, y, s, _ = box(n, room)
         dx = -s * 0.035 if shape == "file" else 0
         return place(d, n, n / 2 + dx, n / 2 - dx, n * share * (s / (n * 0.89)))
@@ -63,7 +68,7 @@ def make(ns: dict) -> dict:
         return filtered(fid, body, f'<feDropShadow dx="{num(dx)}" dy="{num(dy)}" stdDeviation="{num(sd)}" '
                                    f'flood-color="{color}" flood-opacity="{num(opacity)}"/>', "150%")
 
-    def frame(n, i, shape, inner, flap="#FFFFFF", led="#FFFFFF", shadow=0.35, room=0.055, outer=None, ratio=0.24):
+    def frame(n, i, shape, inner, flap="#FFFFFF", led="#FFFFFF", shadow=0.35, room=None, outer=None, ratio=0.24):
         """The tile's content kept inside its outline (a file's with its corner cut off), the
         file's folded corner, the drive's light, and a soft shadow under the whole from 32 px.
         outer: a filter to draw the whole through instead of the shadow, (defs maker)."""
@@ -101,7 +106,8 @@ def make(ns: dict) -> dict:
             fd, body = outer(body)
             defs += fd
         elif n >= 32 and shadow:
-            fd, body = drop(f"avs{i}", body, n, n * 0.022, n * 0.022, shadow)
+            dy, sd = tile_shadow(n)
+            fd, body = drop(f"avs{i}", body, n, dy, sd, shadow)
             defs += fd
         return defs, body
 
@@ -434,7 +440,7 @@ def make(ns: dict) -> dict:
     def hue_of(c):
         return oklch(c)[2]
 
-    def border(n, color, w, room=0.055):
+    def border(n, color, w, room=None):
         x, y, s, r = box(n, room)
         return f'<path d="{rounded(x + w / 2, y + w / 2, s - w, s - w, max(0.5, r - w / 2))}" fill="none" stroke="{color}" stroke-width="{num(w)}"/>'
 
@@ -856,7 +862,7 @@ def make(ns: dict) -> dict:
         return defs + dk + de + fe + dsil + fsil + fd, fb
     # ── onyx ──────────────────────────────────────────────────────────────
 
-    ONYX = {"room": 0.02, "ratio": 0.27, "share": 0.65}
+    ONYX = {"ratio": 0.27, "share": 0.65}
 
     def style_onyx(n, c, d, i, shape="folder"):
         """After the Factory application icon, measured on its 256 px picture: a near-black tile
@@ -865,7 +871,7 @@ def make(ns: dict) -> dict:
         reference's own small images), no shadow outside, the
         emblem in brushed silver (light at the top, greyer at the bottom) with a soft dark shadow.
         One look for the whole series: the icon's color is left out, as in the reference."""
-        room, ratio = max(ONYX["room"], 1.0 / n), ONYX["ratio"]
+        room, ratio = None, ONYX["ratio"]
         x, y, s, r = box(n, room, ratio)
         d = emblem(d, n, shape, ONYX["share"], room)
         if n <= 24:
@@ -889,7 +895,7 @@ def make(ns: dict) -> dict:
 
     # ── sapphire ──────────────────────────────────────────────────────────
 
-    SAPPHIRE = {"room": 0.012, "ratio": 0.225, "share": 0.50}
+    SAPPHIRE = {"ratio": 0.225, "share": 0.50}
 
     def style_sapphire(n, c, d, i, shape="folder"):
         """After the WSM application icon: a sapphire-blue tile (vivid blue at the top, navy then
@@ -897,7 +903,7 @@ def make(ns: dict) -> dict:
         sky blue on its left and almost white on its right like the reference's face, a paler
         glass copy behind it, and a cyan orbit passing behind it and in front of it from 48 px.
         One look for the whole series: the icon's color is left out, as in the reference."""
-        room, ratio = SAPPHIRE["room"], SAPPHIRE["ratio"]
+        room, ratio = None, SAPPHIRE["ratio"]
         x, y, s, r = box(n, room, ratio)
         d = emblem(d, n, shape, SAPPHIRE["share"], room)
         if n <= 24:

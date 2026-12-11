@@ -1,6 +1,7 @@
 """squircle: the look of the Captiva icon theme's original preview (2014), measured on it.
 
-Every icon is a tile: a superellipse (|x|^5 + |y|^5 = 1) about 87 % of the cell wide, seen as a
+Every icon is a tile: a superellipse (|x|^5 + |y|^5 = 1) 95 % of the cell wide (the preview's own
+is 87 %; engine.tile_margin, as every style), seen as a
 thin slab. Its face carries a lighter band at the top (about a tenth of the tile) and sits on a
 darker lip at the bottom (another tenth), whose edges follow the tile's curve; a soft shadow lifts
 it from 32 px. Applications take the icon's color as it is, vivid, with a flat white emblem and a
@@ -15,9 +16,9 @@ import math
 
 # size: tile left, tile top, tile side, top band, bottom lip (whole pixels)
 GEOMETRY = {
-    16: (1, 1, 14, 0, 1), 20: (1, 1, 18, 0, 1), 24: (1, 1, 22, 2, 2), 32: (2, 1, 28, 3, 3),
-    40: (2, 1, 36, 4, 4), 48: (3, 2, 42, 4, 4), 64: (4, 2, 56, 6, 6), 96: (6, 3, 84, 9, 9),
-    256: (16, 8, 224, 23, 23),
+    16: (1, 1, 14, 0, 1), 20: (1, 1, 18, 0, 1), 24: (1, 1, 22, 2, 2), 32: (1, 1, 30, 3, 3),
+    40: (1, 1, 38, 4, 4), 48: (1, 1, 46, 4, 4), 64: (2, 2, 60, 6, 6), 96: (2, 2, 92, 10, 10),
+    256: (6, 6, 244, 25, 25),
 }
 
 # Folders, files and drives on the light tile: the size their shape is drawn at, and its scale
@@ -44,6 +45,7 @@ def squircle(x0, y0, side, num) -> str:
 def make(ns: dict) -> dict:
     carrier, paint_mono, tone, num = ns["carrier"], ns["paint_mono"], ns["tone"], ns["num"]
     centered, gradient, filtered, oklch = ns["centered"], ns["gradient"], ns["filtered"], ns["oklch"]
+    tile_shadow = ns["tile_shadow"]
 
     def tile(n, i, band, face, lip):
         """The slab: (defs, body, center y of the face). band: color of the top band; face, lip:
@@ -62,8 +64,9 @@ def make(ns: dict) -> dict:
         else:
             body += f'<g clip-path="url(#sqa{i})"><path d="{raised}" fill="url(#sqf{i})"/></g>'
         if n >= 32:
-            fd, body = filtered(f"sqs{i}", body, f'<feDropShadow dx="0" dy="{num(n * 0.02)}" '
-                                                 f'stdDeviation="{num(n * 0.018)}" flood-color="#000000" '
+            dy, sd = tile_shadow(n)
+            fd, body = filtered(f"sqs{i}", body, f'<feDropShadow dx="0" dy="{num(dy)}" '
+                                                 f'stdDeviation="{num(sd)}" flood-color="#000000" '
                                                  f'flood-opacity="0.40"/>', "135%")
             defs += fd
         return defs, body, y0 + lt + (side - lt - lb) / 2

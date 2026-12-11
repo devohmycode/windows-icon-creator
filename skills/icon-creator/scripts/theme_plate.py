@@ -15,6 +15,8 @@ import math
 import re
 from pathlib import Path
 
+from engine import TILE_SHARE
+
 RGBA = re.compile(r"^rgba\((\d+),(\d+),(\d+),([\d.]+)\)$")
 SUPERELLIPSE_POINTS = 96        # points per quarter of a superellipse outline
 
@@ -24,7 +26,7 @@ SUPERELLIPSE_POINTS = 96        # points per quarter of a superellipse outline
 def margins(p: dict, n: int) -> tuple:
     """(left, top, right, bottom) in px: `margin` is a share of the icon's size, or a list of
     four of them."""
-    m = p.get("margin", 0.055)
+    m = p.get("margin", (1 - TILE_SHARE) / 2)
     if isinstance(m, (int, float)):
         m = [m] * 4
     return tuple(round(v * n, 3) for v in m)    # 1/12 of 24 px is 2 px, not 1.9999992

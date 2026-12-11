@@ -22,6 +22,7 @@ from PIL import Image
 sys.path.insert(0, str(Path(__file__).resolve().parent))
 import paths  # noqa: E402
 from engine import write_ico  # noqa: E402
+from styles_captiva import filled  # noqa: E402
 
 
 def theme_sizes(theme: Path) -> list:
@@ -74,19 +75,20 @@ def import_icon(root: Path, name: str, style: str, spec: dict, sizes: list, out:
     rel = spec["icons"][name]
     available = theme_sizes(theme)
     images, made = {}, []
+    largest = max(available)
     for size in sizes:
+        if size >= 32:   # the theme's largest picture fitted so that its tile spans 95 % of the cell
+            images[size] = filled(picture(theme, rel, largest, available)[0], size)
+            made.append(f"{size} fitted from {largest}")
+            continue
         images[size], source = picture(theme, rel, size, available)
         if source != size:
             made.append(f"{size} from {source}")
     out.mkdir(parents=True, exist_ok=True)
     ico = out / f"{name}.ico"
     write_ico(ico, images)
-    if png:   # the theme's picture of that size, else its largest one enlarged
-        try:
-            im, _ = picture(theme, rel, png, available)
-        except FileNotFoundError:
-            im, _ = picture(theme, rel, max(available), available)
-            im = im.resize((png, png), Image.LANCZOS)
+    if png:   # the theme's largest picture, fitted as the icon's sizes from 32 px
+        im = filled(picture(theme, rel, largest, available)[0], png)
         (out / "PNG").mkdir(exist_ok=True)
         im.save(out / "PNG" / f"{name}.png", optimize=True)
     note = f"; reduced: {', '.join(made)}" if made else ""
