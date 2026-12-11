@@ -196,28 +196,6 @@ def make(ns: dict) -> dict:
 
     # ── objects with their own outline: ticket3d, denim3d ────────────────
 
-    def marks(n, shape, led):
-        """What tells a file (a small white page at the top right) and a drive (a light at the
-        bottom right) from an application."""
-        m = tile_margin(n)
-        s = n - 2 * m
-        if shape == "file":
-            if n <= 24:
-                x0 = n - m - 4
-                return (f'<rect x="{x0}" y="{m}" width="4" height="5" fill="#FFFFFF"/>'
-                        f'<rect x="{x0 + 3}" y="{m}" width="1" height="1" fill="#8E949B"/>')
-            w, h, f = s * 0.22, s * 0.28, s * 0.09
-            x0, y0 = m + s - w, m
-            return (f'<path d="M{num(x0)},{num(y0)} H{num(x0 + w - f)} L{num(x0 + w)},{num(y0 + f)} V{num(y0 + h)} H{num(x0)} Z" '
-                    f'fill="#FFFFFF" stroke="#30343A" stroke-opacity="0.45" stroke-width="{num(max(0.6, n / 200))}"/>'
-                    f'<path d="M{num(x0 + w - f)},{num(y0)} V{num(y0 + f)} H{num(x0 + w)} Z" fill="#CBD0D6"/>')
-        if shape == "drive":
-            if n <= 24:
-                return f'<rect x="{n - m - 3}" y="{n - m - 3}" width="2" height="2" fill="{led}"/>'
-            return (f'<circle cx="{num(m + s * 0.88)}" cy="{num(m + s * 0.88)}" r="{num(s * 0.055)}" fill="{led}" '
-                    f'stroke="#FFFFFF" stroke-width="{num(max(0.8, n / 128))}"/>')
-        return ""
-
     def lifted(n, i, body, opacity=0.36):
         """The body over a soft shadow that stays inside the tile's margin, from 32 px."""
         if n < 32:
@@ -226,10 +204,10 @@ def make(ns: dict) -> dict:
         return fx(f"obs{i}", n, body, f'<feDropShadow dx="0" dy="{num(dy)}" stdDeviation="{num(sd)}" '
                                       f'flood-color="#000000" flood-opacity="{num(opacity)}"/>')
 
-    def thing(n, i, shape, outline, inner, led):
-        """A flat object: its content kept inside its outline, the file's or drive's mark, a shadow."""
+    def thing(n, i, outline, inner):
+        """A flat object: its content kept inside its outline, over a shadow."""
         defs = f'<clipPath id="obc{i}"><path d="{outline}"/></clipPath>'
-        fs, body = lifted(n, i, f'<g clip-path="url(#obc{i})">{inner}</g>' + marks(n, shape, led))
+        fs, body = lifted(n, i, f'<g clip-path="url(#obc{i})">{inner}</g>')
         return defs + fs, body
 
     def grain(key, n, seed, strength):
@@ -261,7 +239,7 @@ def make(ns: dict) -> dict:
             pad = round(s * 0.14)
             d = emblem_at(d, n, n / 2, n / 2, 0.54)
             de, be = paint_mono(d, n, i, deep)
-            fd, fb = thing(n, i, shape, rounded(m, m + pad, s, s - 2 * pad, 1.5), fill_rect(n, tone(c, L=0.74, chroma=0.95)) + be, deep)
+            fd, fb = thing(n, i, rounded(m, m + pad, s, s - 2 * pad, 1.5), fill_rect(n, tone(c, L=0.74, chroma=0.95)) + be)
             return de + fd, fb
         y0, y1 = m + s * 0.17, m + s * 0.83
         cy = (y0 + y1) / 2
@@ -293,7 +271,7 @@ def make(ns: dict) -> dict:
             inner += gb
         d = emblem_at(d, n, (x0 + nr + px) / 2, cy, 0.36)
         de, be = paint_mono(d, n, i, deep)
-        fd, fb = thing(n, i, shape, outline, inner + be, deep)
+        fd, fb = thing(n, i, outline, inner + be)
         return defs + de + fd, fb
 
     def flat_denim(n, c, d, i, shape="folder"):
@@ -312,7 +290,7 @@ def make(ns: dict) -> dict:
         d = emblem_at(d, n, cx, cy if n > 24 else n / 2 - 1, 0.50 if n <= 24 else 0.38)
         if n <= 24:
             de, be = paint_mono(d, n, i, cream)
-            fd, fb = thing(n, i, shape, outline, fill_rect(n, tone(c, L=0.44, chroma=1.05)) + be, cream)
+            fd, fb = thing(n, i, outline, fill_rect(n, tone(c, L=0.44, chroma=1.05)) + be)
             return de + fd, fb
         defs = (grad(f"oda{i}", 0, m, 0, m + s, ((0, tone(c, L=0.50, chroma=1.0), None), (1, tone(c, L=0.36, chroma=1.05), None)))
                 + radial(f"odb{i}", cx, cy, s * 0.42, ((0, "#FFFFFF", 0.20), (1, "#FFFFFF", 0))))
@@ -345,7 +323,7 @@ def make(ns: dict) -> dict:
                 inner += (f'<circle cx="{num(m + u * s)}" cy="{num(m + 0.082 * s)}" r="{num(s * 0.030)}" fill="url(#odr{i})" '
                           f'stroke="#5A3413" stroke-width="{num(max(0.6, n / 256))}"/>')
         de, be = paint_mono(d, n, i, cream, shadow=("#000000", 0.45))
-        fd, fb = thing(n, i, shape, outline, inner + be, cream)
+        fd, fb = thing(n, i, outline, inner + be)
         return defs + de + fd, fb
 
     def rendered(view, flat):
@@ -355,8 +333,7 @@ def make(ns: dict) -> dict:
             uri = view_render(view, d.get("icon", ""), c) if n >= 32 else None
             if uri is None:
                 return flat(n, c, d, i, shape)
-            body = f'<image href="{uri}" x="0" y="0" width="{n}" height="{n}"/>' + marks(n, shape, tone(c, L=0.80, chroma=1.1))
-            return lifted(n, i, body, 0.38)
+            return lifted(n, i, f'<image href="{uri}" x="0" y="0" width="{n}" height="{n}"/>', 0.38)
         return style
 
     return {
