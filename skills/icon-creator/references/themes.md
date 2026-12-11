@@ -214,7 +214,7 @@ Every key is optional except `name`. What is left out takes the default below.
 
 | Key | Meaning |
 |---|---|
-| `margin` | share of the icon's size around the plate, or `[left, top, right, bottom]` |
+| `margin` | share of the icon's size around the plate, or `[left, top, right, bottom]` (default 0.025: the 95 % tile of every style) |
 | `ratio` | corner radius as a share of the plate's side (`corner` `"quadratic"`, the default: the advanced styles' curve) |
 | `corner`, `exponent` | `"superellipse"` and its exponent (2–20) instead |
 | `fill` | a color, or `{angle, stops}`; a stop is `[offset, color]` or `[offset, color, opacity]` |

@@ -18,6 +18,8 @@ from pathlib import Path
 
 from PIL import Image
 
+from engine import tile_margin, tile_shadow
+
 import paths
 
 GREY = "#B8B8B8"            # the theme's file manager tile
@@ -27,15 +29,16 @@ _pictures = {}
 def tile_picture(n: int, color: str, depth: float = 1.0, fill: bool = False):
     """(data URI, tile box) of the theme's tile in `color` at n px, or None without templates.
     Sizes the theme lacks (20, 40) come from the next larger template, reduced.
-    fill: from 32 px, the largest template cropped to the tile and its shadow and enlarged to the
-    whole cell, as application icons fill theirs (the theme's own tile leaves about 6 % on the sides
-    and 10 % below, and looks smaller than them on the desktop)."""
+    From 32 px the largest template is cropped to the tile and its shadow and fitted so that the
+    tile spans 95 % of the cell, as every style's (engine.tile_margin): the theme's own tile
+    leaves about 6 % on the sides and 10 % below, and looks smaller than the application icons
+    beside it on the desktop. fill is kept for the callers; every captiva tile is fitted."""
     root = paths.root()
     key = (root, n, color, depth, fill)
     if key not in _pictures:
         tile_dir = root / "_source" / "third-party" / "captiva-tile"
         sizes = sorted(int(p.stem) for p in tile_dir.glob("*.png") if p.stem.isdigit()) if tile_dir.is_dir() else []
-        fill = fill and n >= 32
+        fill = n >= 32
         src = max(sizes, default=None) if fill else next((s for s in sizes if s >= n), None)
         if src is None:
             _pictures[key] = None
@@ -54,14 +57,17 @@ def tile_picture(n: int, color: str, depth: float = 1.0, fill: bool = False):
 
 
 def filled(im, n: int):
-    """The tile with its shadow cropped and reduced to fill an n px cell: as wide as it can, the
-    tile against the top edge, the shadow fading out at the bottom one."""
+    """The picture (a tile and its shadow, or a whole icon of the theme) cropped and reduced so that
+    its tile spans 95 % of an n px cell: engine.tile_margin on the left, right and top, the shadow
+    fading out at the bottom."""
+    m = tile_margin(n)
     x0, y0, x1, y1 = im.getchannel("A").point(lambda v: 255 if v > 8 else 0).getbbox()
+    tx0, ty0, tx1, _ = im.getchannel("A").point(lambda v: 255 if v > 200 else 0).getbbox()
+    s = (n - 2 * m) / (tx1 - tx0)
     im = im.crop((x0, y0, x1, y1))
-    s = n / max(im.width, im.height)
     w, h = max(1, round(im.width * s)), max(1, round(im.height * s))
     out = Image.new("RGBA", (n, n), (0, 0, 0, 0))
-    out.paste(im.resize((w, h), Image.LANCZOS), ((n - w) // 2, 0))
+    out.paste(im.resize((w, h), Image.LANCZOS), (m - round((tx0 - x0) * s), m - round((ty0 - y0) * s)))
     return out
 
 
@@ -163,8 +169,8 @@ def make(ns: dict) -> dict:
 
     def vector_tile(n, i, face):
         """A drawn approximation of the tile (without the templates): (defs, body, face center y, side)."""
-        side = n * 0.89
-        x0, y0 = (n - side) / 2, n * 0.012
+        side = n - 2 * tile_margin(n)
+        x0, y0 = (n - side) / 2, tile_margin(n)
         r, h = side * 0.36, side * 0.085
         lip, seam = tone(face, dL=-0.07), tone(face, dL=-0.18)
 
@@ -175,7 +181,7 @@ def make(ns: dict) -> dict:
         defs = f'<clipPath id="cpt{i}"><rect x="{num(x0)}" y="{num(y0)}" width="{num(side)}" height="{num(side)}" rx="{num(r)}"/></clipPath>'
         body = rect(0, lip) + f'<g clip-path="url(#cpt{i})">{rect(-(h - max(0.6, side / 110)), seam)}{rect(-h, face)}</g>'
         if n >= 32:
-            fs, body = filtered(f"cps{i}", body, f'<feDropShadow dx="0" dy="{num(n * 0.028)}" stdDeviation="{num(n * 0.022)}" '
+            fs, body = filtered(f"cps{i}", body, f'<feDropShadow dx="0" dy="{num(tile_shadow(n)[0])}" stdDeviation="{num(tile_shadow(n)[1])}" '
                                                  f'flood-color="#000000" flood-opacity="0.42"/>', "125%")
             defs += fs
         return defs, body, y0 + (side - h) / 2, side

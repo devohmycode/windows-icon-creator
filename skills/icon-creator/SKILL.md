@@ -107,7 +107,7 @@ and `ico_tool.py board` use, instead of a guessed wallpaper.
 ```
 <skills folder>/icon-creator/
 ├── scripts/     folder_icons.py, engine.py, styles_material.py, styles_captiva.py,
-│                styles_squircle.py, styles_craft.py, styles_round.py, styles_advanced.py, styles_graphic.py, themes.py, theme_from_source.py, theme_import.py,
+│                styles_squircle.py, styles_craft.py, styles_round.py, styles_advanced.py, styles_graphic.py, styles_objects.py, styles_hues.py, themes.py, theme_from_source.py, theme_import.py,
 │                theme_tile.py, theme_plate.py, style_clone.py, clone_measure.py, emblem_3d.py,
 │                logo_fetch.py, import_glyph.py, mono_logo.py,
 │                legibility.py, ico_tool.py, prototype.py, environment.py, paths.py,
@@ -285,7 +285,9 @@ hand.
   work. The smaller the icon, the more the defining detail is enlarged and the rest removed.
 - **Fill the canvas.** Application icons fill their cell; next to them on the desktop, a folder
   drawn with the margins of the Windows folder icon (54 % of the cell) looked small and pale,
-  so folder shapes were dropped altogether: folders get tiles, about 90 % of the cell.
+  so folder shapes were dropped altogether: folders get tiles, and every style's tile spans
+  95 % of the cell, as application icons do (`engine.tile_margin`: 1 px of margin from 16 to
+  48 px, 2 px at 64 and 96, 6 px at 256).
 - **Judge it where it lives.** Look at the 48 px image on the user's real backgrounds: desktop
   wallpaper and File Explorer theme (light or dark), which `environment.py` measures. A color
   that holds on white can vanish on a colored wallpaper or a dark theme.

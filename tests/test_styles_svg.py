@@ -49,6 +49,31 @@ class TestStylesSvg(unittest.TestCase):
             self.assertIn(f'x="{l_file}"', svg)
             self.assertIn(f'width="{r_file - l_file}"', svg)
 
+    def test_tiles_span_95_percent_of_the_cell(self):
+        import styles_squircle
+        self.assertEqual({n: engine.tile_margin(n) for n in engine.FOLDER_SIZES},
+                         {16: 1, 20: 1, 24: 1, 32: 1, 40: 1, 48: 1, 64: 2, 96: 2, 256: 6})
+        for n in engine.FOLDER_SIZES:
+            m = engine.tile_margin(n)
+            with self.subTest(size=n):
+                self.assertEqual(folder_icons.TILE_GEOMETRY[n][0], m)
+                self.assertEqual(folder_icons.face_of("drive", n)[:2], (m, n - m))
+                self.assertEqual(styles_squircle.GEOMETRY[n][2], n - 2 * m)
+                if n >= 32:
+                    _, _, top, bottom, *_ = folder_icons.FILE_GEOMETRY[n]
+                    self.assertEqual((top, bottom), (m, n - m))
+
+    def test_hue_sweeps_draw_three_masked_layers(self):
+        import styles_hues
+        for style in styles_hues.SWEEPS:
+            with self.subTest(style=style):
+                self.assertTrue(folder_icons.STYLES[style][0].endswith(styles_hues.NOTE))
+                svg = folder_icons.icon_svg(48, style, "#3E63DD", self.emblem, "file", "Text")
+                ET.fromstring(svg)
+                for k in "abc":
+                    self.assertIn(f'id="hum-48{k}"', svg)
+                self.assertEqual(svg.count("mix-blend-mode:plus-lighter"), 2)
+
     def test_all_builtin_emblems_load_and_render_valid_xml(self):
         emblem_dir = Path(__file__).resolve().parents[1] / "skills" / "icon-creator" / "assets" / "emblems"
         names = sorted(p.name for p in emblem_dir.iterdir() if p.is_dir() and not p.name.startswith("_"))

@@ -48,6 +48,7 @@ sys.path.insert(0, str(Path(__file__).resolve().parent))
 import paths  # noqa: E402
 from engine import (FOLDER_SIZES, RENDERER_ENV, RENDERERS, build, comparison_sheet, from_oklch, hex_rgb, icon_sheet,  # noqa: E402
                     mix, num, oklch, png_supersample, render, renderer, source_for, tight_box, tone, write_ico)
+from engine import TILE_SHARE, tile_margin, tile_shadow  # noqa: E402,F401  (styles read them from this namespace)
 
 if hasattr(sys.stdout, "reconfigure"):
     sys.stdout.reconfigure(encoding="utf-8", errors="replace")
@@ -391,22 +392,25 @@ def folder_layers(n, i, back, front=None, paper=None, highlight=None, shade=None
 
 SHAPES = ("folder", "tile", "file", "drive")
 
-# Tile (application, shortcut, system object): a rounded square about as heavy as the folder.
+# Tile (application, shortcut, system object): a rounded square spanning 95 % of the cell, as the
+# application icons beside it do (margin: engine.tile_margin).
 # size: margin, lip (band of the back left visible above the face), corner radius
 TILE_GEOMETRY = {
-    16: (1, 1, 3), 20: (1, 1, 4), 24: (1, 1, 5), 32: (2, 2, 6), 40: (2, 2, 8),
-    48: (2, 3, 9), 64: (3, 4, 12), 96: (5, 6, 18), 256: (12, 16, 48),
+    16: (1, 1, 3), 20: (1, 1, 4), 24: (1, 1, 5), 32: (1, 2, 6), 40: (1, 2, 8),
+    48: (1, 3, 9), 64: (2, 4, 12), 96: (2, 6, 19), 256: (6, 16, 50),
 }
 
-# File: an upright sheet with its top-right corner folded.
+# File: an upright sheet with its top-right corner folded, as high as the tile (engine.tile_margin
+# above and below).
 # size: left, right, top, bottom, lip, folded corner, corner radius
 FILE_GEOMETRY = {
     16: (2, 14, 1, 15, 1, 4, 1.5), 20: (3, 17, 1, 19, 1, 5, 2), 24: (3, 21, 1, 23, 1, 6, 2),
-    32: (4, 28, 2, 30, 2, 8, 3), 40: (5, 35, 2, 38, 2, 10, 3.5), 48: (6, 42, 2, 46, 3, 12, 4),
-    64: (8, 56, 3, 61, 4, 16, 6), 96: (12, 84, 5, 91, 6, 24, 8), 256: (32, 224, 12, 244, 16, 64, 22),
+    32: (3, 29, 1, 31, 2, 9, 3), 40: (4, 36, 1, 39, 2, 11, 3.5), 48: (5, 43, 1, 47, 3, 13, 4),
+    64: (7, 57, 2, 62, 4, 17, 6), 96: (9, 87, 2, 94, 6, 26, 8), 256: (27, 229, 6, 250, 16, 67, 22),
 }
 
-# Drive: a flat box seen from the front, as wide as the folder, a light at its bottom right.
+# Drive: a flat box seen from the front, as wide as the tile (engine.tile_margin on each side), a
+# light at its bottom right.
 # Its face is as high as the folder's emblem zone needs: it takes the folders' emblems.
 # size: top, bottom, lip, corner radius, light (x, y, side)
 DRIVE_GEOMETRY = {
@@ -470,7 +474,7 @@ def shape_layers(shape, n, i, back, front=None, paper=None, highlight=None, shad
             cy = (n + lip) / 2
         else:
             top, bottom, lip, rad, _ = DRIVE_GEOMETRY[n]
-            l, r = 0, n
+            l, r = tile_margin(n), n - tile_margin(n)
             cy = (top + lip + bottom) / 2
         rr = max(0.5, rad - h)
         back_d = rounded_rect(l + h, top + h, r - h, bottom - h, rr, rr)
@@ -677,7 +681,7 @@ def face_of(shape, n, geo=None):
         return m, n - m, m + lip, n - m, (n + lip) / 2
     if shape == "drive":
         top, bottom, lip, _, _ = DRIVE_GEOMETRY[n]
-        return 0, n, top + lip, bottom, (top + lip + bottom) / 2
+        return tile_margin(n), n - tile_margin(n), top + lip, bottom, (top + lip + bottom) / 2
     l, r, top, bottom, lip, fold, _ = FILE_GEOMETRY[n]
     return l, r, top + lip, bottom, (top + lip + bottom) / 2 + fold * 0.2
 
@@ -875,7 +879,7 @@ def _retro_masks(shape, b):
                     l, r, top, bottom = m, b - m, m, b - m
                 else:
                     top, bottom, lip, rad, _ = DRIVE_GEOMETRY[b]
-                    l, r = 0, b
+                    l, r = tile_margin(b), b - tile_margin(b)
                 if _in_round_rect(px, py, l, top, r, bottom, rad):
                     back.add((x, y))
                 if _in_round_rect(px, py, l, top + lip, r, bottom, rad):
@@ -1082,6 +1086,12 @@ STYLES.update(styles_advanced.make(globals()))
 # graphic styles (artdeco, graffiti, longshadow, linocut, ukiyo, stamp): looks of posters and prints
 import styles_graphic  # noqa: E402
 STYLES.update(styles_graphic.make(globals()))
+# object styles (clapper): the tile drawn as a real object, a clapperboard
+import styles_objects  # noqa: E402
+STYLES.update(styles_objects.make(globals()))
+# hue sweeps: twelve styles draw the color across three neighboring hues (after every registration)
+import styles_hues  # noqa: E402
+styles_hues.apply(STYLES, globals())
 
 
 def icon_svg(n: int, style: str, color: str, emb: Emblem, shape: str = "folder", name: str = "") -> str:

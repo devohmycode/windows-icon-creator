@@ -20,12 +20,17 @@ def make(ns: dict) -> dict:
     paint_mono, tone, rgba = ns["paint_mono"], ns["tone"], ns["rgba"]
     num, pixel_box, hex_rgb = ns["num"], ns["pixel_box"], ns["hex_rgb"]
     oklch, from_oklch = ns["oklch"], ns["from_oklch"]
+    tile_margin, tile_shadow = ns["tile_margin"], ns["tile_shadow"]
     place = placer(ns)
 
     # ── helpers (the tile, as styles_advanced draws it) ───────────────────
 
-    def box(n, room=0.055, ratio=0.24):
-        m = max(1, round(n * 0.0625)) if n <= 24 else n * room
+    def box(n, room=None, ratio=0.24):
+        """The tile: 95 % of the cell (engine.tile_margin), unless a style asks for its own room."""
+        if room is None:
+            m = tile_margin(n)
+        else:
+            m = max(1, round(n * 0.0625)) if n <= 24 else n * room
         s = n - 2 * m
         return m, m, s, s * ratio
 
@@ -46,7 +51,7 @@ def make(ns: dict) -> dict:
         return (f'<radialGradient id="{ident}" cx="{num(cx)}" cy="{num(cy)}" r="{num(r)}" '
                 f'gradientUnits="userSpaceOnUse">{s}</radialGradient>')
 
-    def emblem(d, n, shape, share=EMBLEM, room=0.055):
+    def emblem(d, n, shape, share=EMBLEM, room=None):
         x, y, s, _ = box(n, room)
         dx = -s * 0.035 if shape == "file" else 0
         return place(d, n, n / 2 + dx, n / 2 - dx, n * share * (s / (n * 0.89)))
@@ -61,7 +66,7 @@ def make(ns: dict) -> dict:
         return fx(fid, n, body, f'<feDropShadow dx="{num(dx)}" dy="{num(dy)}" stdDeviation="{num(sd)}" '
                                 f'flood-color="{color}" flood-opacity="{num(opacity)}"/>')
 
-    def frame(n, i, shape, inner, flap="#FFFFFF", led="#FFFFFF", shadow=0.35, room=0.055, ratio=0.24):
+    def frame(n, i, shape, inner, flap="#FFFFFF", led="#FFFFFF", shadow=0.35, room=None, ratio=0.24):
         """The tile's content kept inside its outline (a file's with its corner cut off), the
         file's folded corner, the drive's light, and a soft shadow under the whole from 32 px."""
         x, y, s, r = box(n, room, ratio)
@@ -95,14 +100,15 @@ def make(ns: dict) -> dict:
                           f'<circle cx="{num(lx)}" cy="{num(ly)}" r="{num(lr)}" fill="{led}"/>')
         body = f'<g clip-path="url(#cft{i})">{body}</g>' + extra
         if n >= 32 and shadow:
-            fd, body = drop(f"cfs{i}", body, n, n * 0.022, n * 0.022, shadow)
+            dy, sd = tile_shadow(n)
+            fd, body = drop(f"cfs{i}", body, n, dy, sd, shadow)
             defs += fd
         return defs, body
 
     def fill_rect(n, fill, extra=""):
         return f'<rect x="-1" y="-1" width="{n + 2}" height="{n + 2}" fill="{fill}"{extra}/>'
 
-    def border(n, color, w, room=0.055, ratio=0.24):
+    def border(n, color, w, room=None, ratio=0.24):
         x, y, s, r = box(n, room, ratio)
         return f'<path d="{rounded(x + w / 2, y + w / 2, s - w, s - w, max(0.5, r - w / 2))}" fill="none" stroke="{color}" stroke-width="{num(w)}"/>'
 
@@ -405,7 +411,7 @@ def make(ns: dict) -> dict:
     def style_stamp(n, c, d, i, shape="folder"):
         """A postage stamp: cream paper with perforated edges, a panel printed in the color with
         fine engraved lines, the emblem left in paper, a postmark across the top left corner."""
-        room, ratio = 0.045, 0.03
+        room, ratio = None, 0.03
         x, y, s, r = box(n, room, ratio)
         d = emblem(d, n, shape, 0.46, room)
         paper = "#F4EFE2"
