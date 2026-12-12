@@ -773,6 +773,8 @@ FOLDER_STYLES = frozenset(styles_folders.NAMES)
 # hue sweeps: eight styles draw the color across three neighboring hues (after every registration)
 import styles_hues  # noqa: E402
 styles_hues.apply(STYLES, globals())
+import styles_drawn  # noqa: E402
+STYLES.update(styles_drawn.make(globals()))
 
 
 def icon_svg(n: int, style: str, color: str, emb: Emblem, shape: str = "folder", name: str = "") -> str:
@@ -780,7 +782,7 @@ def icon_svg(n: int, style: str, color: str, emb: Emblem, shape: str = "folder",
     The drawing carries the icon's name (d["icon"]) for styles that look something up per icon.
     An icon meant for a folder (shape "folder", the default) is drawn as an application tile, the
     emblem alone on the style's tile, except in the styles of FOLDER_STYLES, which draw a folder."""
-    if shape == "folder" and style not in FOLDER_STYLES:
+    if shape == "folder" and style not in FOLDER_STYLES and style not in styles_drawn.STYLES:
         shape = "tile"
     d = {**emb.drawing(DRAWING_SIZE.get(style, {}).get(n, n), shape), "icon": name}
     inner = INNER_SIZE.get(style, {}).get(n)
@@ -1243,7 +1245,7 @@ def main() -> None:
         imports = series.get("imports", {})
         draw_jobs = []
         for style in ([a.style] if a.style else folders):
-            mapped = imports.get(style, {}).get("icons", {})
+            mapped = {} if style in styles_drawn.STYLES else imports.get(style, {}).get("icons", {})
             for name in names:
                 if name in mapped:      # the picture of a third-party theme, converted (theme_import.py)
                     import_icon(root, name, style, imports[style], sizes, root / style, a.png)

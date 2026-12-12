@@ -2,7 +2,7 @@
 name: icon-creator
 description: >-
   Creates sharp Windows .ico icons from 16 to 256 px (folders, app tiles, file types, drives) as
-  one series in a chosen style, checks them in Windows and applies them; invents new styles from
+  one series in a chosen style (including GoldenGate, Tahoe and Sequoia), checks them in Windows and applies them; invents new styles from
   a reference icon or image; finds brand logos on the web; inventories what can get an icon on
   the PC; turns colored logos into one-color pictograms. Use when the user asks for an icon
   (icône), an .ico, a folder, app or file icon, an icon style, to retouch one, or for a
@@ -20,6 +20,12 @@ icon, automatic building of every size, checks, and application in Windows.
 
 Reply in the user's language. Everything written to disk (file and folder names, code, comments,
 JSON keys, docs) is in English.
+
+For **GoldenGate**, **Tahoe** (MacTahoe) and **Sequoia**, use the native generators in
+[the vector style guide](references/vector-styles.md). Draw the supports and effects in code.
+Use the project's third-party SVG logos and external emblems. Reference PNGs are for visual
+comparison only. Never convert or embed them, even if an old series maps them. Show the
+generated gallery before replacing an existing series.
 
 When the request is open, offer the choice (the ask-user tool when there is one, else a numbered
 list) instead of guessing:

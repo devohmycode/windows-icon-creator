@@ -58,7 +58,7 @@ def render_icons(fi, root: Path, jobs: list, sizes) -> dict:
     imports = fi.load_series(root).get("imports", {})
     items, out = [], {}
     for style, name, entry in jobs:
-        spec = imports.get(style, {})
+        spec = {} if style in fi.styles_drawn.STYLES else imports.get(style, {})
         if name in spec.get("icons", {}):
             theme = root / spec["theme"]
             available = theme_sizes(theme)
